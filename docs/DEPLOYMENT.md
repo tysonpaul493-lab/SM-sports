@@ -31,7 +31,7 @@ Deploy **Storefront** and **Admin** as two separate Vercel projects connected to
   `cd .. && pnpm install --frozen-lockfile`
 - **Build Command** (set in `store/vercel.json`):
   `cd .. && pnpm exec turbo run build --filter=@sm-sports/storefront`
-- **Output Directory**: Leave default (`.next` handled automatically by Next.js preset — do NOT set `public`)
+- **Output Directory**: Configured explicitly as `.next` in `store/vercel.json` (never set to `public`, and never deploy from repo root without `Root Directory: store`)
 - **Required Environment Variables**:
   - `NEXT_PUBLIC_API_URL` (e.g. `https://api.yourdomain.com/api/v1`)
   - `NEXT_PUBLIC_RAZORPAY_KEY_ID` (Razorpay public Key ID)
@@ -46,7 +46,7 @@ Deploy **Storefront** and **Admin** as two separate Vercel projects connected to
   `cd .. && pnpm install --frozen-lockfile`
 - **Build Command** (set in `admin/vercel.json`):
   `cd .. && pnpm exec turbo run build --filter=@sm-sports/admin`
-- **Output Directory**: Leave default (`.next` handled automatically by Next.js preset)
+- **Output Directory**: Configured explicitly as `.next` in `admin/vercel.json` (never set to `public`)
 - **Required Environment Variables**:
   - `NEXT_PUBLIC_API_URL` (e.g. `https://api.yourdomain.com/api/v1`)
   - `NEXT_PUBLIC_STOREFRONT_URL` (e.g. `https://www.yourdomain.com`)
