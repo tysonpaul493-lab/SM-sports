@@ -60,8 +60,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Generate Prisma client & migrate
+      - name: Build shared packages, migrate & seed database
         run: |
+          pnpm --filter @sm-sports/shared build
+          pnpm --filter @sm-sports/validation build
           pnpm --filter @sm-sports/database db:generate
           pnpm --filter @sm-sports/database db:deploy
           pnpm --filter @sm-sports/database db:seed
