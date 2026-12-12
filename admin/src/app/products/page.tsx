@@ -4,12 +4,17 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, ExternalLink, ImagePlus, Plus, Search, Trash2 } from 'lucide-react';
 import { formatInr, inrToPaise, paiseToInr } from '@sm-sports/shared';
+import {
+  TableEmptyRow,
+  TableErrorRow,
+  TableSkeletonRows,
+  useAdminFeedback,
+} from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
 import { adminApi } from '@/lib/admin-api';
+import { getOptionalStorefrontUrl } from '@/lib/env';
 
-const STOREFRONT_URL = (
-  process.env.NEXT_PUBLIC_STOREFRONT_URL ?? 'http://localhost:3000'
-).replace(/\/$/, '');
+const STOREFRONT_URL = getOptionalStorefrontUrl();
 
 interface AdminProductRow {
   id: string;
@@ -36,6 +41,7 @@ interface AdminProductRow {
 
 export default function AdminProductsPage() {
   const qc = useQueryClient();
+  const { showToast, confirmAction } = useAdminFeedback();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -55,7 +61,12 @@ export default function AdminProductsPage() {
   const [initialStock, setInitialStock] = useState('20');
   const [saving, setSaving] = useState(false);
 
-  const { data: productsRes } = useQuery<{ items: AdminProductRow[] }>({
+  const {
+    data: productsRes,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<{ items: AdminProductRow[] }>({
     queryKey: ['admin-products', search, statusFilter],
     queryFn: async () => {
       const qs = new URLSearchParams();
@@ -139,35 +150,54 @@ export default function AdminProductsPage() {
       };
       if (editingId) {
         await adminApi.patch(`/admin/products/${editingId}`, payload);
+        showToast('Product updated cleanly');
       } else {
         await adminApi.post('/admin/products', payload);
+        showToast('Product created successfully');
       }
       setShowModal(false);
       await qc.invalidateQueries({ queryKey: ['admin-products'] });
+    } catch {
+      showToast('Unable to save product. Check inputs and SKU uniqueness.', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   async function updateStatus(id: string, status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED') {
-    await adminApi.patch(`/admin/products/${id}/status`, { status });
-    await qc.invalidateQueries({ queryKey: ['admin-products'] });
+    try {
+      await adminApi.patch(`/admin/products/${id}/status`, { status });
+      await qc.invalidateQueries({ queryKey: ['admin-products'] });
+      showToast(`Product marked as ${status.toLowerCase()}`);
+    } catch {
+      showToast('Failed to update product status', 'error');
+    }
   }
 
   async function uploadImages(productId: string, files: FileList | null) {
     if (!files || files.length === 0) return;
-    const form = new FormData();
-    Array.from(files).forEach((f) => form.append('files', f));
-    await adminApi.post(`/admin/products/${productId}/images`, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    await qc.invalidateQueries({ queryKey: ['admin-products'] });
+    try {
+      const form = new FormData();
+      Array.from(files).forEach((f) => form.append('files', f));
+      await adminApi.post(`/admin/products/${productId}/images`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-products'] });
+      showToast('Product photos uploaded');
+    } catch {
+      showToast('Failed to upload product photos', 'error');
+    }
   }
 
   async function moveImageFirst(product: AdminProductRow, imageId: string) {
-    const ids = [imageId, ...product.images.filter((i) => i.id !== imageId).map((i) => i.id)];
-    await adminApi.patch(`/admin/products/${product.id}/images/reorder`, { imageIds: ids });
-    await qc.invalidateQueries({ queryKey: ['admin-products'] });
+    try {
+      const ids = [imageId, ...product.images.filter((i) => i.id !== imageId).map((i) => i.id)];
+      await adminApi.patch(`/admin/products/${product.id}/images/reorder`, { imageIds: ids });
+      await qc.invalidateQueries({ queryKey: ['admin-products'] });
+      showToast('Primary product image updated');
+    } catch {
+      showToast('Failed to reorder images', 'error');
+    }
   }
 
   return (
@@ -219,6 +249,17 @@ export default function AdminProductsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFECE6]">
+            {isLoading ? <TableSkeletonRows cols={6} rows={5} /> : null}
+            {isError ? (
+              <TableErrorRow
+                cols={6}
+                message="Could not load products from the backend API."
+                onRetry={() => refetch()}
+              />
+            ) : null}
+            {!isLoading && !isError && (productsRes?.items ?? []).length === 0 ? (
+              <TableEmptyRow cols={6} message="No products match the current search or status filter." />
+            ) : null}
             {(productsRes?.items ?? []).map((p) => {
               const totalStock = p.variants.reduce(
                 (s, v) => s + (v.inventory?.quantityOnHand ?? 0),
@@ -285,7 +326,7 @@ export default function AdminProductsPage() {
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex justify-end gap-1.5">
-                      {p.status === 'PUBLISHED' ? (
+                      {p.status === 'PUBLISHED' && STOREFRONT_URL ? (
                         <a
                           href={`${STOREFRONT_URL}/products/${p.slug}`}
                           target="_blank"
@@ -314,7 +355,15 @@ export default function AdminProductsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => updateStatus(p.id, 'ARCHIVED')}
+                        onClick={() =>
+                          confirmAction({
+                            title: 'Archive Product?',
+                            message: `Archive "${p.name}"? It will be hidden from the storefront catalog while preserving order history.`,
+                            confirmText: 'Archive Product',
+                            destructive: true,
+                            onConfirm: () => updateStatus(p.id, 'ARCHIVED'),
+                          })
+                        }
                         className="rounded-full border border-red-200 p-1.5 text-red-600 cursor-pointer"
                         title="Archive product"
                       >

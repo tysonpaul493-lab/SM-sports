@@ -22,25 +22,35 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 const prisma = createPrismaClient();
 
 async function main() {
-  console.log('Seeding SM Sports PostgreSQL database...');
+  const isDemoSeed =
+    process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_SEED === 'true';
+  console.log(`Seeding SM Sports PostgreSQL database (demo=${isDemoSeed})...`);
 
-  // 1. Store Settings
+  // 1. Store Settings (use configured env business details or neutral values in production)
   await prisma.storeSettings.upsert({
     where: { id: 'default' },
     update: {},
     create: {
       id: 'default',
-      storeName: 'SM Sports',
-      legalName: 'SM Sports Retail Pvt. Ltd.',
-      gstin: '27AABCS1429B1Z5',
-      pan: 'AABCS1429B',
-      supportEmail: 'support@smsports.in',
-      supportPhone: '+91 22 4890 2211',
-      addressLine1: 'Plot 42, Sports Complex Industrial Estate, Lower Parel',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      stateCode: '27',
-      postalCode: '400013',
+      storeName: process.env.STORE_NAME?.trim() || 'SM Sports',
+      legalName: isDemoSeed
+        ? 'SM Sports Retail Pvt. Ltd.'
+        : (process.env.STORE_LEGAL_NAME?.trim() ?? 'SM Sports'),
+      gstin: isDemoSeed ? '27AABCS1429B1Z5' : (process.env.STORE_GSTIN?.trim() ?? ''),
+      pan: isDemoSeed ? 'AABCS1429B' : (process.env.STORE_PAN?.trim() ?? ''),
+      supportEmail: isDemoSeed
+        ? 'support@smsports.in'
+        : (process.env.STORE_SUPPORT_EMAIL?.trim() ?? ''),
+      supportPhone: isDemoSeed
+        ? '+91 22 4890 2211'
+        : (process.env.STORE_SUPPORT_PHONE?.trim() ?? ''),
+      addressLine1: isDemoSeed
+        ? 'Plot 42, Sports Complex Industrial Estate, Lower Parel'
+        : (process.env.STORE_ADDRESS_LINE1?.trim() ?? ''),
+      city: isDemoSeed ? 'Mumbai' : (process.env.STORE_CITY?.trim() ?? ''),
+      state: isDemoSeed ? 'Maharashtra' : (process.env.STORE_STATE?.trim() ?? ''),
+      stateCode: isDemoSeed ? '27' : (process.env.STORE_STATE_CODE?.trim() ?? ''),
+      postalCode: isDemoSeed ? '400013' : (process.env.STORE_POSTAL_CODE?.trim() ?? ''),
       freeShippingThresholdPaise: 199900,
       flatShippingPaise: 9900,
       defaultGstRateBps: 1800,
@@ -196,134 +206,174 @@ async function main() {
     }
   }
 
-  // 3. Demo Users (Admin team + Customers)
-  const adminPasswordHash = await bcrypt.hash('Admin@12345', 10);
-  const customerPasswordHash = await bcrypt.hash('Customer@12345', 10);
+  // 3. Users (demo accounts strictly disabled in NODE_ENV=production)
+  let superAdmin: { id: string } | null = null;
+  let customer1: { id: string } | null = null;
+  let customer2: { id: string } | null = null;
+  let customer3: { id: string } | null = null;
+  let c1Address: {
+    id: string;
+    label: string;
+    recipientName: string;
+    phone: string;
+    line1: string;
+    city: string;
+    state: string;
+    postalCode: string;
+  } | null = null;
+  let c2Address: typeof c1Address = null;
 
-  const superAdmin = await prisma.user.upsert({
-    where: { email: 'superadmin@smsports.in' },
-    update: {},
-    create: {
-      email: 'superadmin@smsports.in',
-      phone: '9820112233',
-      passwordHash: adminPasswordHash,
-      firstName: 'Vikram',
-      lastName: 'Rathore',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.SUPER_ADMIN)!,
-    },
-  });
+  if (isDemoSeed) {
+    const adminPasswordHash = await bcrypt.hash('Admin@12345', 10);
+    const customerPasswordHash = await bcrypt.hash('Customer@12345', 10);
 
-  await prisma.user.upsert({
-    where: { email: 'inventory@smsports.in' },
-    update: {},
-    create: {
-      email: 'inventory@smsports.in',
-      phone: '9820112244',
-      passwordHash: adminPasswordHash,
-      firstName: 'Neha',
-      lastName: 'Kulkarni',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.INVENTORY_MANAGER)!,
-    },
-  });
+    superAdmin = await prisma.user.upsert({
+      where: { email: 'superadmin@smsports.in' },
+      update: {},
+      create: {
+        email: 'superadmin@smsports.in',
+        phone: '9820112233',
+        passwordHash: adminPasswordHash,
+        firstName: 'Vikram',
+        lastName: 'Rathore',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.SUPER_ADMIN)!,
+      },
+    });
 
-  await prisma.user.upsert({
-    where: { email: 'orders@smsports.in' },
-    update: {},
-    create: {
-      email: 'orders@smsports.in',
-      phone: '9820112255',
-      passwordHash: adminPasswordHash,
-      firstName: 'Siddharth',
-      lastName: 'Nair',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.ORDER_MANAGER)!,
-    },
-  });
+    await prisma.user.upsert({
+      where: { email: 'inventory@smsports.in' },
+      update: {},
+      create: {
+        email: 'inventory@smsports.in',
+        phone: '9820112244',
+        passwordHash: adminPasswordHash,
+        firstName: 'Neha',
+        lastName: 'Kulkarni',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.INVENTORY_MANAGER)!,
+      },
+    });
 
-  const customer1 = await prisma.user.upsert({
-    where: { email: 'arjun.mehta@example.com' },
-    update: {},
-    create: {
-      email: 'arjun.mehta@example.com',
-      phone: '9819001122',
-      passwordHash: customerPasswordHash,
-      firstName: 'Arjun',
-      lastName: 'Mehta',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
-    },
-  });
+    await prisma.user.upsert({
+      where: { email: 'orders@smsports.in' },
+      update: {},
+      create: {
+        email: 'orders@smsports.in',
+        phone: '9820112255',
+        passwordHash: adminPasswordHash,
+        firstName: 'Siddharth',
+        lastName: 'Nair',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.ORDER_MANAGER)!,
+      },
+    });
 
-  const customer2 = await prisma.user.upsert({
-    where: { email: 'priya.sharma@example.com' },
-    update: {},
-    create: {
-      email: 'priya.sharma@example.com',
-      phone: '9900112233',
-      passwordHash: customerPasswordHash,
-      firstName: 'Priya',
-      lastName: 'Sharma',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
-    },
-  });
-
-  const customer3 = await prisma.user.upsert({
-    where: { email: 'rohan.kapoor@example.com' },
-    update: {},
-    create: {
-      email: 'rohan.kapoor@example.com',
-      phone: '9811223344',
-      passwordHash: customerPasswordHash,
-      firstName: 'Rohan',
-      lastName: 'Kapoor',
-      isEmailVerified: true,
-      emailVerifiedAt: new Date(),
-      roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
-    },
-  });
-
-  // Addresses
-  const existingAddrCount = await prisma.address.count({ where: { userId: customer1.id } });
-  let c1Address = await prisma.address.findFirst({ where: { userId: customer1.id } });
-  if (existingAddrCount === 0) {
-    c1Address = await prisma.address.create({
-      data: {
-        userId: customer1.id,
-        label: 'Home',
-        recipientName: 'Arjun Mehta',
+    customer1 = await prisma.user.upsert({
+      where: { email: 'arjun.mehta@example.com' },
+      update: {},
+      create: {
+        email: 'arjun.mehta@example.com',
         phone: '9819001122',
-        line1: '1402 Sea Breeze Towers, Worli Sea Face',
-        city: 'Mumbai',
-        state: 'Maharashtra',
-        postalCode: '400018',
-        isDefault: true,
+        passwordHash: customerPasswordHash,
+        firstName: 'Arjun',
+        lastName: 'Mehta',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
       },
     });
-  }
 
-  let c2Address = await prisma.address.findFirst({ where: { userId: customer2.id } });
-  if (!c2Address) {
-    c2Address = await prisma.address.create({
-      data: {
-        userId: customer2.id,
-        label: 'Work Studio',
-        recipientName: 'Priya Sharma',
+    customer2 = await prisma.user.upsert({
+      where: { email: 'priya.sharma@example.com' },
+      update: {},
+      create: {
+        email: 'priya.sharma@example.com',
         phone: '9900112233',
-        line1: '88 Indiranagar 100 Feet Road',
-        city: 'Bengaluru',
-        state: 'Karnataka',
-        postalCode: '560038',
-        isDefault: true,
+        passwordHash: customerPasswordHash,
+        firstName: 'Priya',
+        lastName: 'Sharma',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
       },
     });
+
+    customer3 = await prisma.user.upsert({
+      where: { email: 'rohan.kapoor@example.com' },
+      update: {},
+      create: {
+        email: 'rohan.kapoor@example.com',
+        phone: '9811223344',
+        passwordHash: customerPasswordHash,
+        firstName: 'Rohan',
+        lastName: 'Kapoor',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        roleId: roleMap.get(ROLE_SLUGS.CUSTOMER)!,
+      },
+    });
+
+    const existingAddrCount = await prisma.address.count({ where: { userId: customer1.id } });
+    c1Address = await prisma.address.findFirst({ where: { userId: customer1.id } });
+    if (existingAddrCount === 0) {
+      c1Address = await prisma.address.create({
+        data: {
+          userId: customer1.id,
+          label: 'Home',
+          recipientName: 'Arjun Mehta',
+          phone: '9819001122',
+          line1: '1402 Sea Breeze Towers, Worli Sea Face',
+          city: 'Mumbai',
+          state: 'Maharashtra',
+          postalCode: '400018',
+          isDefault: true,
+        },
+      });
+    }
+
+    c2Address = await prisma.address.findFirst({ where: { userId: customer2.id } });
+    if (!c2Address) {
+      c2Address = await prisma.address.create({
+        data: {
+          userId: customer2.id,
+          label: 'Work Studio',
+          recipientName: 'Priya Sharma',
+          phone: '9900112233',
+          line1: '88 Indiranagar 100 Feet Road',
+          city: 'Bengaluru',
+          state: 'Karnataka',
+          postalCode: '560038',
+          isDefault: true,
+        },
+      });
+    }
+  } else {
+    const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+    const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
+    const superAdminRoleId = roleMap.get(ROLE_SLUGS.SUPER_ADMIN)!;
+    superAdmin = await prisma.user.findFirst({
+      where: { roleId: superAdminRoleId },
+      select: { id: true },
+    });
+    if (!superAdmin && bootstrapEmail && bootstrapPassword && bootstrapPassword.length >= 10) {
+      const hash = await bcrypt.hash(bootstrapPassword, 12);
+      superAdmin = await prisma.user.create({
+        data: {
+          email: bootstrapEmail,
+          passwordHash: hash,
+          firstName: process.env.ADMIN_BOOTSTRAP_FIRST_NAME?.trim() || 'Store',
+          lastName: process.env.ADMIN_BOOTSTRAP_LAST_NAME?.trim() || 'Admin',
+          isEmailVerified: true,
+          emailVerifiedAt: new Date(),
+          roleId: superAdminRoleId,
+        },
+        select: { id: true },
+      });
+    }
   }
 
   // 4. All 15 Sports Categories + Subcategories (verified Indian product imagery)
@@ -2179,7 +2229,7 @@ async function main() {
             balanceAfter: v.stock,
             referenceType: 'OPENING_BALANCE',
             reason: 'Initial warehouse opening inventory',
-            performedById: superAdmin.id,
+            performedById: superAdmin?.id ?? null,
             createdAt: fortyFiveDaysAgo,
           },
         });
@@ -2201,64 +2251,66 @@ async function main() {
     }
   }
 
-  // 8. Purchase Orders
+  // 8. Purchase Orders (demo baseline only outside production)
   const batVariant = variantIdBySku.get('SG-BAT-SC-SH-BLU')!;
   const shoeVariant = variantIdBySku.get('CMP-CRG-UK8-WHT')!;
-  const existingPo = await prisma.purchaseOrder.findUnique({ where: { poNumber: 'PO-2026-0001' } });
-  if (!existingPo) {
-    await prisma.purchaseOrder.create({
-      data: {
-        poNumber: 'PO-2026-0001',
-        supplierId: supplier1.id,
-        status: PurchaseOrderStatus.RECEIVED,
-        expectedDate: fortyFiveDaysAgo,
-        receivedDate: fortyFiveDaysAgo,
-        subtotalPaise: 7200000,
-        taxPaise: 864000,
-        totalPaise: 8064000,
-        notes: 'Q4 SG Super Club Meerut Batch',
-        createdById: superAdmin.id,
-        items: {
-          create: [
-            {
-              variantId: batVariant.id,
-              quantityOrdered: 10,
-              quantityReceived: 10,
-              unitCostPaise: 720000,
-              totalPaise: 7200000,
-            },
-          ],
+  if (isDemoSeed && superAdmin) {
+    const existingPo = await prisma.purchaseOrder.findUnique({ where: { poNumber: 'PO-2026-0001' } });
+    if (!existingPo) {
+      await prisma.purchaseOrder.create({
+        data: {
+          poNumber: 'PO-2026-0001',
+          supplierId: supplier1.id,
+          status: PurchaseOrderStatus.RECEIVED,
+          expectedDate: fortyFiveDaysAgo,
+          receivedDate: fortyFiveDaysAgo,
+          subtotalPaise: 7200000,
+          taxPaise: 864000,
+          totalPaise: 8064000,
+          notes: 'Q4 SG Super Club Meerut Batch',
+          createdById: superAdmin.id,
+          items: {
+            create: [
+              {
+                variantId: batVariant.id,
+                quantityOrdered: 10,
+                quantityReceived: 10,
+                unitCostPaise: 720000,
+                totalPaise: 7200000,
+              },
+            ],
+          },
         },
-      },
-    });
-  }
+      });
+    }
 
-  const existingPo2 = await prisma.purchaseOrder.findUnique({ where: { poNumber: 'PO-2026-0002' } });
-  if (!existingPo2) {
-    await prisma.purchaseOrder.create({
-      data: {
-        poNumber: 'PO-2026-0002',
-        supplierId: supplier2.id,
-        status: PurchaseOrderStatus.ORDERED,
-        expectedDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-        subtotalPaise: 1620000,
-        taxPaise: 291600,
-        totalPaise: 1911600,
-        notes: 'Restock Campus CR-GUIDE UK8/UK9/UK10',
-        createdById: superAdmin.id,
-        items: {
-          create: [
-            {
-              variantId: shoeVariant.id,
-              quantityOrdered: 10,
-              quantityReceived: 0,
-              unitCostPaise: 162000,
-              totalPaise: 1620000,
-            },
-          ],
+    const existingPo2 = await prisma.purchaseOrder.findUnique({ where: { poNumber: 'PO-2026-0002' } });
+    if (!existingPo2) {
+      await prisma.purchaseOrder.create({
+        data: {
+          poNumber: 'PO-2026-0002',
+          supplierId: supplier2.id,
+          status: PurchaseOrderStatus.ORDERED,
+          expectedDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+          subtotalPaise: 1620000,
+          taxPaise: 291600,
+          totalPaise: 1911600,
+          notes: 'Restock Campus CR-GUIDE UK8/UK9/UK10',
+          createdById: superAdmin.id,
+          items: {
+            create: [
+              {
+                variantId: shoeVariant.id,
+                quantityOrdered: 10,
+                quantityReceived: 0,
+                unitCostPaise: 162000,
+                totalPaise: 1620000,
+              },
+            ],
+          },
         },
-      },
-    });
+      });
+    }
   }
 
   // 9. Coupons
@@ -2433,9 +2485,17 @@ async function main() {
     });
   }
 
-  // 11. Realistic Orders + Razorpay Payments + Shipments + Reviews (PostgreSQL Analytics Baseline)
+  // 11. Realistic Demo Orders + Razorpay Payments + Shipments + Reviews (dev/test only)
   const existingOrders = await prisma.order.count();
-  if (existingOrders === 0 && c1Address && c2Address) {
+  if (
+    isDemoSeed &&
+    existingOrders === 0 &&
+    customer1 &&
+    customer2 &&
+    customer3 &&
+    c1Address &&
+    c2Address
+  ) {
     const footballVar = variantIdBySku.get('NIV-FB-SS-S5-WHT')!;
     const racketVar = variantIdBySku.get('BF-BAD-PRO-4U-BLK')!;
     const packVar = variantIdBySku.get('NIV-BP-ASH-35-BLK')!;

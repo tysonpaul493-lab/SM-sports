@@ -72,7 +72,13 @@ export class StorageService {
     const dest = path.join(this.uploadsRoot, folder, uniqueName);
     await fs.writeFile(dest, buffer);
 
-    const baseUrl = process.env.API_PUBLIC_URL ?? 'http://localhost:4000';
+    const configuredBase = process.env.API_PUBLIC_URL?.trim();
+    if (!configuredBase && process.env.NODE_ENV === 'production') {
+      throw new BadRequestException(
+        'Configure CLOUDINARY_* credentials or API_PUBLIC_URL before uploading media in production.',
+      );
+    }
+    const baseUrl = (configuredBase || 'http://localhost:4000').replace(/\/$/, '');
     return {
       url: `${baseUrl}/uploads/${folder}/${uniqueName}`,
       publicId: `${folder}/${uniqueName}`,

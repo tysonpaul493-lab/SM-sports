@@ -5,6 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { motion } from 'motion/react';
 import { formatInr, type MonthlyProductReportRow } from '@sm-sports/shared';
+import {
+  TableEmptyRow,
+  TableErrorRow,
+  TableSkeletonRows,
+  useAdminFeedback,
+} from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
 import { adminApi } from '@/lib/admin-api';
 
@@ -46,11 +52,17 @@ interface GstReportResponse {
 }
 
 export default function ReportsPage() {
+  const { showToast } = useAdminFeedback();
   const now = new Date();
   const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [month, setMonth] = useState(defaultMonth);
 
-  const { data: report } = useQuery<MonthlyReportResponse>({
+  const {
+    data: report,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<MonthlyReportResponse>({
     queryKey: ['monthly-product-report', month],
     queryFn: async () =>
       (await adminApi.get(`/admin/reports/monthly-products?month=${month}`)).data,
@@ -62,16 +74,21 @@ export default function ReportsPage() {
   });
 
   async function exportMonthly(format: 'csv' | 'xlsx') {
-    const res = await adminApi.get(
-      `/admin/reports/monthly-products/export?month=${month}&format=${format}`,
-      { responseType: 'blob' },
-    );
-    const url = URL.createObjectURL(res.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `monthly-product-report-${month}.${format}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await adminApi.get(
+        `/admin/reports/monthly-products/export?month=${month}&format=${format}`,
+        { responseType: 'blob' },
+      );
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `monthly-product-report-${month}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${month} report (${format.toUpperCase()})`, 'info');
+    } catch {
+      showToast('Failed to export monthly report', 'error');
+    }
   }
 
   return (
@@ -145,6 +162,17 @@ export default function ReportsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFECE6]">
+            {isLoading ? <TableSkeletonRows cols={12} rows={5} /> : null}
+            {isError ? (
+              <TableErrorRow
+                cols={12}
+                message="Could not fetch monthly product report."
+                onRetry={() => refetch()}
+              />
+            ) : null}
+            {!isLoading && !isError && (report?.rows ?? []).length === 0 ? (
+              <TableEmptyRow cols={12} message={`No product sales or movements found for ${month}.`} />
+            ) : null}
             {(report?.rows ?? []).map((r) => (
               <tr key={r.sku} className="hover:bg-[#F7F6F2]/60">
                 <td className="p-3.5 font-bold text-[#111815]">{r.productName}</td>

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Maximize2,
   Play,
   Ruler,
   Scale,
@@ -18,7 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MotionPage } from '@sm-sports/ui';
 import { calculateDiscountPercent, formatInr } from '@sm-sports/shared';
 import { ProductCard, type ProductCardItem } from '@/components/product-card';
@@ -87,6 +88,8 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
 
   const [imgIdx, setImgIdx] = useState(0);
   const [zoomPos, setZoomPos] = useState<{ x: number; y: number } | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants.find((v) => v.availableStock > 0)?.id ?? product.variants[0]?.id ?? '',
   );
@@ -222,6 +225,19 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
         <div className="space-y-4">
           <div
             className="relative aspect-square overflow-hidden rounded-3xl border border-[#E2DFD7] bg-[#F4F2EC]"
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartX.current === null || images.length <= 1) return;
+              const deltaX = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+              touchStartX.current = null;
+              if (Math.abs(deltaX) > 40) {
+                setImgIdx((prev) =>
+                  deltaX < 0 ? (prev + 1) % images.length : (prev - 1 + images.length) % images.length,
+                );
+              }
+            }}
             onMouseMove={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               setZoomPos({
@@ -236,11 +252,12 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                 key={currentImg.url}
                 src={currentImg.url}
                 alt={currentImg.altText ?? product.name}
+                onClick={() => setLightboxOpen(true)}
                 initial={{ opacity: 0.35, scale: 1.02 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0.35 }}
                 transition={{ duration: 0.25 }}
-                className="h-full w-full object-cover transition-transform duration-150"
+                className="h-full w-full cursor-zoom-in object-cover transition-transform duration-150"
                 style={
                   zoomPos
                     ? {
@@ -251,6 +268,15 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                 }
               />
             </AnimatePresence>
+
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              aria-label="Open fullscreen image viewer"
+              className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-[#111815] shadow hover:bg-[#142E24] hover:text-white cursor-pointer"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
 
             {images.length > 1 ? (
               <>
@@ -303,7 +329,7 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                 className="flex h-20 w-24 flex-col items-center justify-center rounded-2xl border border-[#D4D0C7] bg-white text-[11px] font-bold text-[#142E24]"
               >
                 <Play className="mb-1 h-5 w-5 text-[#E85D2A]" />
-                Demo Video
+                Product Video
               </a>
             ) : null}
           </div>
@@ -774,6 +800,92 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                 </tbody>
               </table>
             </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Fullscreen Image Viewer (Lightbox + Swipe) */}
+      <AnimatePresence>
+        {lightboxOpen ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxOpen(false)}
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartX.current === null || images.length <= 1) return;
+              const deltaX = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+              touchStartX.current = null;
+              if (Math.abs(deltaX) > 40) {
+                setImgIdx((prev) =>
+                  deltaX < 0 ? (prev + 1) % images.length : (prev - 1 + images.length) % images.length,
+                );
+              }
+            }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Close fullscreen viewer"
+              className="absolute right-5 top-5 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div
+              className="relative flex max-h-[80vh] w-full max-w-4xl items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={currentImg.url}
+                alt={currentImg.altText ?? product.name}
+                className="max-h-[78vh] w-auto rounded-2xl object-contain"
+              />
+              {images.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setImgIdx((prev) => (prev - 1 + images.length) % images.length)}
+                    aria-label="Previous fullscreen image"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2.5 text-[#111815] shadow cursor-pointer"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImgIdx((prev) => (prev + 1) % images.length)}
+                    aria-label="Next fullscreen image"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2.5 text-[#111815] shadow cursor-pointer"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              ) : null}
+            </div>
+
+            {images.length > 1 ? (
+              <div
+                className="mt-4 flex gap-2 overflow-x-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {images.map((img, idx) => (
+                  <button
+                    key={img.id + '-lb'}
+                    type="button"
+                    onClick={() => setImgIdx(idx)}
+                    className={`h-14 w-14 overflow-hidden rounded-xl border-2 cursor-pointer ${
+                      idx === imgIdx ? 'border-[#D95D39]' : 'border-white/30 opacity-70'
+                    }`}
+                  >
+                    <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>

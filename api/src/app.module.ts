@@ -55,18 +55,36 @@ export class HealthController {
     } catch {
       dbOk = false;
     }
-    const [redisOk, meiliOk] = await Promise.all([
-      this.redis.ping(),
-      this.search.ping(),
+    const [redisStatus, meiliStatus] = await Promise.all([
+      this.redis.status(),
+      this.search.status(),
     ]);
+
+    const storageProvider = (process.env.STORAGE_PROVIDER ?? 'local').toLowerCase();
+    const storageConfigured =
+      storageProvider === 'cloudinary'
+        ? Boolean(
+            process.env.CLOUDINARY_CLOUD_NAME &&
+              process.env.CLOUDINARY_API_KEY &&
+              process.env.CLOUDINARY_API_SECRET,
+          )
+        : storageProvider === 'local';
 
     return {
       status: dbOk ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
       services: {
         postgres: dbOk ? 'up' : 'down',
-        redis: redisOk ? 'up' : 'down',
-        meilisearch: meiliOk ? 'up' : 'down',
+        storage: {
+          provider: storageProvider,
+          status: storageConfigured ? 'configured' : 'incomplete',
+        },
+        redis: redisStatus,
+        meilisearch: meiliStatus,
+        emailConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+        shippingConfigured: Boolean(
+          process.env.SHIPROCKET_EMAIL?.trim() && process.env.SHIPROCKET_PASSWORD?.trim(),
+        ),
         razorpayConfigured: this.razorpay.isConfigured(),
       },
     };
@@ -88,7 +106,7 @@ export class HealthController {
     PrismaModule,
     RedisModule,
     SearchModule,
-    QueueModule,
+    QueueModule.forRoot(),
     StorageModule,
     AuditModule,
     AuthModule,

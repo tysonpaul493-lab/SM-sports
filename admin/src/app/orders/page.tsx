@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Search, Truck } from 'lucide-react';
 import { formatInr, ORDER_STATUS_TRANSITIONS } from '@sm-sports/shared';
+import {
+  TableEmptyRow,
+  TableErrorRow,
+  TableSkeletonRows,
+  useAdminFeedback,
+} from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
 import { adminApi } from '@/lib/admin-api';
 
@@ -33,6 +39,7 @@ interface ReturnRow {
 
 export default function AdminOrdersPage() {
   const qc = useQueryClient();
+  const { showToast, confirmAction } = useAdminFeedback();
   const [tab, setTab] = useState<'orders' | 'returns' | 'refunds'>('orders');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -40,7 +47,12 @@ export default function AdminOrdersPage() {
   const [awbCode, setAwbCode] = useState('');
   const [courierName, setCourierName] = useState('BlueDart Express');
 
-  const { data: ordersRes } = useQuery<{ items: AdminOrderRow[] }>({
+  const {
+    data: ordersRes,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<{ items: AdminOrderRow[] }>({
     queryKey: ['admin-orders', search, statusFilter],
     queryFn: async () => {
       const qs = new URLSearchParams();
@@ -70,44 +82,64 @@ export default function AdminOrdersPage() {
   });
 
   async function updateStatus(orderId: string, status: string) {
-    await adminApi.patch(`/admin/orders/${orderId}/status`, { status });
-    await qc.invalidateQueries({ queryKey: ['admin-orders'] });
+    try {
+      await adminApi.patch(`/admin/orders/${orderId}/status`, { status });
+      await qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      showToast(`Order moved to ${status}`);
+    } catch {
+      showToast('Failed to update order status', 'error');
+    }
   }
 
   async function saveTracking(e: React.FormEvent) {
     e.preventDefault();
     if (!trackingOrder) return;
-    await adminApi.patch(`/admin/orders/${trackingOrder}/tracking`, {
-      awbCode,
-      courierName,
-    });
-    setTrackingOrder(null);
-    setAwbCode('');
-    await qc.invalidateQueries({ queryKey: ['admin-orders'] });
+    try {
+      await adminApi.patch(`/admin/orders/${trackingOrder}/tracking`, {
+        awbCode,
+        courierName,
+      });
+      setTrackingOrder(null);
+      setAwbCode('');
+      await qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      showToast('Tracking AWB assigned');
+    } catch {
+      showToast('Failed to assign tracking AWB', 'error');
+    }
   }
 
   async function downloadInvoice(orderNumber: string) {
-    const res = await adminApi.get(`/orders/${orderNumber}/invoice`, {
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(res.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${orderNumber}.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await adminApi.get(`/orders/${orderNumber}/invoice`, {
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${orderNumber}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Invoice downloaded for ${orderNumber}`, 'info');
+    } catch {
+      showToast('Unable to generate GST invoice (verify store settings)', 'error');
+    }
   }
 
   async function issueRefund(orderId: string, amountPaise: number, returnRequestId?: string) {
-    await adminApi.post('/admin/refunds', {
-      orderId,
-      amountPaise,
-      reason: returnRequestId ? 'Approved return refund' : 'Admin order refund',
-      returnRequestId,
-    });
-    await qc.invalidateQueries({ queryKey: ['admin-orders'] });
-    await qc.invalidateQueries({ queryKey: ['admin-returns'] });
-    await qc.invalidateQueries({ queryKey: ['admin-refunds'] });
+    try {
+      await adminApi.post('/admin/refunds', {
+        orderId,
+        amountPaise,
+        reason: returnRequestId ? 'Approved return refund' : 'Admin order refund',
+        returnRequestId,
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      await qc.invalidateQueries({ queryKey: ['admin-returns'] });
+      await qc.invalidateQueries({ queryKey: ['admin-refunds'] });
+      showToast('Refund initiated cleanly');
+    } catch {
+      showToast('Failed to process refund', 'error');
+    }
   }
 
   return (
@@ -171,6 +203,17 @@ export default function AdminOrdersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFECE6]">
+                {isLoading ? <TableSkeletonRows cols={7} rows={5} /> : null}
+                {isError ? (
+                  <TableErrorRow
+                    cols={7}
+                    message="Could not fetch orders from the backend API."
+                    onRetry={() => refetch()}
+                  />
+                ) : null}
+                {!isLoading && !isError && (ordersRes?.items ?? []).length === 0 ? (
+                  <TableEmptyRow cols={7} message="No orders match the current filters." />
+                ) : null}
                 {(ordersRes?.items ?? []).map((o) => {
                   const nextStates = ORDER_STATUS_TRANSITIONS[o.status] ?? [];
                   return (
@@ -231,7 +274,15 @@ export default function AdminOrdersPage() {
                           {o.paymentStatus === 'PAID' ? (
                             <button
                               type="button"
-                              onClick={() => issueRefund(o.id, o.totalPaise)}
+                              onClick={() =>
+                                confirmAction({
+                                  title: `Refund ${o.orderNumber}?`,
+                                  message: `Initiate full refund of ${formatInr(o.totalPaise)} for ${o.user.firstName} ${o.user.lastName}?`,
+                                  confirmText: 'Issue Refund',
+                                  destructive: true,
+                                  onConfirm: () => issueRefund(o.id, o.totalPaise),
+                                })
+                              }
                               className="rounded-full bg-red-600 px-3 py-1 font-bold text-white cursor-pointer"
                             >
                               Refund

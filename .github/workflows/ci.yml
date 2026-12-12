@@ -58,7 +58,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build shared packages, migrate & seed database
         run: |
@@ -68,9 +68,10 @@ jobs:
           pnpm --filter @sm-sports/database db:deploy
           pnpm --filter @sm-sports/database db:seed
 
-      - name: Typecheck & Build monorepo
+      - name: Typecheck, Lint & Build monorepo
         run: |
           pnpm typecheck
+          pnpm lint
           pnpm build
 
       - name: Run Jest unit and integration tests

@@ -1,6 +1,5 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$env:NODE_ENV = 'production'
 
 Get-Content (Join-Path $root '.env') | ForEach-Object {
   $line = $_.Trim()
@@ -10,36 +9,30 @@ Get-Content (Join-Path $root '.env') | ForEach-Object {
   }
 }
 
-# Sync static assets into Next.js standalone bundles for local production execution
-foreach ($appName in @('store', 'admin')) {
-  $appDir = Join-Path $root $appName
-  $standaloneApp = Join-Path $appDir ".next\standalone\$appName"
-  if (Test-Path $standaloneApp) {
-    $destStatic = Join-Path $standaloneApp ".next\static"
-    $destPublic = Join-Path $standaloneApp "public"
-    if (Test-Path (Join-Path $appDir ".next\static")) {
-      New-Item -ItemType Directory -Force -Path $destStatic | Out-Null
-      Copy-Item -Path (Join-Path $appDir ".next\static\*") -Destination $destStatic -Recurse -Force
-    }
-    if (Test-Path (Join-Path $appDir "public")) {
-      New-Item -ItemType Directory -Force -Path $destPublic | Out-Null
-      if (Test-Path (Join-Path $destPublic "images")) {
-        Remove-Item (Join-Path $destPublic "images") -Recurse -Force
-      }
-      Copy-Item -Path (Join-Path $appDir "public\*") -Destination $destPublic -Recurse -Force
-    }
-  }
-}
+$env:NODE_ENV = 'production'
 
 $apiProc = Start-Process -FilePath "node" -ArgumentList "dist/src/main.js" -WorkingDirectory (Join-Path $root 'api') -PassThru -NoNewWindow
 
+$storeDir = Join-Path $root 'store'
+$adminDir = Join-Path $root 'admin'
+
 $env:PORT = '3000'
 $env:HOSTNAME = '127.0.0.1'
-$storeProc = Start-Process -FilePath "node" -ArgumentList "store/server.js" -WorkingDirectory (Join-Path $root 'store\.next\standalone') -PassThru -NoNewWindow
+if (Test-Path (Join-Path $storeDir '.next\standalone\store\server.js')) {
+  $storeProc = Start-Process -FilePath "node" -ArgumentList "store/server.js" -WorkingDirectory (Join-Path $storeDir '.next\standalone') -PassThru -NoNewWindow
+} else {
+  $storeBin = Join-Path $storeDir 'node_modules\next\dist\bin\next'
+  $storeProc = Start-Process -FilePath "node" -ArgumentList "`"$storeBin`"", "start", "-p", "3000", "-H", "127.0.0.1" -WorkingDirectory $storeDir -PassThru -NoNewWindow
+}
 
 $env:PORT = '3001'
 $env:HOSTNAME = '127.0.0.1'
-$adminProc = Start-Process -FilePath "node" -ArgumentList "admin/server.js" -WorkingDirectory (Join-Path $root 'admin\.next\standalone') -PassThru -NoNewWindow
+if (Test-Path (Join-Path $adminDir '.next\standalone\admin\server.js')) {
+  $adminProc = Start-Process -FilePath "node" -ArgumentList "admin/server.js" -WorkingDirectory (Join-Path $adminDir '.next\standalone') -PassThru -NoNewWindow
+} else {
+  $adminBin = Join-Path $adminDir 'node_modules\next\dist\bin\next'
+  $adminProc = Start-Process -FilePath "node" -ArgumentList "`"$adminBin`"", "start", "-p", "3001", "-H", "127.0.0.1" -WorkingDirectory $adminDir -PassThru -NoNewWindow
+}
 
 Write-Output "Servers started: api=$($apiProc.Id) storefront=$($storeProc.Id) admin=$($adminProc.Id)"
 

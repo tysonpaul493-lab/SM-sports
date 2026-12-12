@@ -1,17 +1,15 @@
 'use client';
 
 import axios from 'axios';
+import { getAdminApiUrl } from '@/lib/env';
 import { useAdminAuthStore } from '@/store/admin-auth.store';
 
-export const ADMIN_API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-
 export const adminApi = axios.create({
-  baseURL: ADMIN_API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 
 adminApi.interceptors.request.use((config) => {
+  config.baseURL = getAdminApiUrl();
   const token = useAdminAuthStore.getState().accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -35,7 +33,7 @@ adminApi.interceptors.response.use(
 
       if (!refreshPromise) {
         refreshPromise = axios
-          .post(`${ADMIN_API_URL}/auth/refresh`, {
+          .post(`${getAdminApiUrl()}/auth/refresh`, {
             refreshToken: state.refreshToken,
           })
           .then((res) => {

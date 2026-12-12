@@ -13,12 +13,18 @@ export interface JwtPayload {
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private readonly prisma: PrismaService) {
+    const secret =
+      process.env.JWT_ACCESS_SECRET?.trim() ||
+      (process.env.NODE_ENV !== 'production'
+        ? 'dev_super_secret_access_key_change_in_prod_32chars_min'
+        : '');
+    if (!secret) {
+      throw new Error('Missing JWT_ACCESS_SECRET in production');
+    }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey:
-        process.env.JWT_ACCESS_SECRET ??
-        'dev_super_secret_access_key_change_in_prod_32chars_min',
+      secretOrKey: secret,
     });
   }
 

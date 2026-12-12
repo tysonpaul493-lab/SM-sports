@@ -39,7 +39,11 @@ export class SearchService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit() {
-    const host = process.env.MEILISEARCH_HOST;
+    if (process.env.DISABLE_MEILISEARCH === 'true') {
+      this.logger.log('Meilisearch disabled via DISABLE_MEILISEARCH; using PostgreSQL search fallback.');
+      return;
+    }
+    const host = process.env.MEILISEARCH_HOST?.trim();
     if (host) {
       let mod: typeof import('meilisearch');
       try {
@@ -323,6 +327,11 @@ export class SearchService implements OnModuleInit {
     } catch {
       return false;
     }
+  }
+
+  async status(): Promise<'up' | 'down' | 'disabled'> {
+    if (!process.env.MEILISEARCH_HOST?.trim() || !this.client) return 'disabled';
+    return (await this.ping()) ? 'up' : 'down';
   }
 }
 

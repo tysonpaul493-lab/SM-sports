@@ -1,8 +1,9 @@
 [build]
-builder = "DOCKERFILE"
-dockerfilePath = "docker/api.Dockerfile"
+builder = "NIXPACKS"
+buildCommand = "pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=@sm-sports/api"
 
 [deploy]
+startCommand = "node api/dist/src/main.js"
 healthcheckPath = "/api/v1/health"
 healthcheckTimeout = 120
 restartPolicyType = "ON_FAILURE"

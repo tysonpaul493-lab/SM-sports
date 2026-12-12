@@ -45,7 +45,30 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   const { cart } = useCart();
   const user = useCommerceStore((s) => s.user);
   const compareCount = useCommerceStore((s) => s.compareList.length);
+  const wishlistCount = useCommerceStore((s) => s.wishlistIds.length);
+  const setWishlistIds = useCommerceStore((s) => s.setWishlistIds);
   const setCartOpen = useCommerceStore((s) => s.setCartOpen);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setWishlistIds([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<{ items: Array<{ productId: string }> }>('/wishlist')
+      .then((res) => {
+        if (!cancelled) {
+          setWishlistIds((res.data.items ?? []).map((i) => i.productId));
+        }
+      })
+      .catch(() => {
+        // Ignore transient wishlist sync errors in header
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, setWishlistIds]);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AutocompleteResult | null>(null);
@@ -254,9 +277,14 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             <Link
               href="/account/wishlist"
               aria-label="Wishlist"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6] sm:h-10 sm:w-10"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6] sm:h-10 sm:w-10"
             >
               <Heart className="h-4 w-4" />
+              {wishlistCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#D95D39] text-[10px] font-bold text-white">
+                  {wishlistCount}
+                </span>
+              ) : null}
             </Link>
           </motion.div>
 

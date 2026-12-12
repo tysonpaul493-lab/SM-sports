@@ -22,6 +22,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MotionPage, SmLogo } from '@sm-sports/ui';
 import { adminApi } from '@/lib/admin-api';
+import { getOptionalStorefrontUrl } from '@/lib/env';
 import { useAdminAuthStore } from '@/store/admin-auth.store';
 
 const primaryNav = [
@@ -41,9 +42,7 @@ const secondaryNav = [
 ];
 
 const allNavItems = [...primaryNav, ...secondaryNav];
-const STOREFRONT_URL = (
-  process.env.NEXT_PUBLIC_STOREFRONT_URL ?? 'http://localhost:3000'
-).replace(/\/$/, '');
+const STOREFRONT_URL = getOptionalStorefrontUrl();
 
 export function AdminShell({
   title,
@@ -207,14 +206,16 @@ export function AdminShell({
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {actions}
-            <a
-              href={STOREFRONT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D0C7] bg-[#F7F6F2] px-3.5 py-2 text-xs font-bold text-[#142E24] transition-colors hover:border-[#142E24] hover:bg-[#EFECE6]"
-            >
-              View Live Store <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            {STOREFRONT_URL ? (
+              <a
+                href={STOREFRONT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D0C7] bg-[#F7F6F2] px-3.5 py-2 text-xs font-bold text-[#142E24] transition-colors hover:border-[#142E24] hover:bg-[#EFECE6]"
+              >
+                View Live Store <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : null}
             <div className="flex items-center gap-2 rounded-full bg-[#EFECE6] px-3 py-1.5 text-xs font-bold text-[#142E24] lg:hidden">
               <BarChart3 className="h-3.5 w-3.5" /> {user.role}
             </div>

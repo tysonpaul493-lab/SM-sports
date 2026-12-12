@@ -1,19 +1,17 @@
 'use client';
 
 import axios from 'axios';
+import { getPublicApiUrl } from '@/lib/env';
 import { useCommerceStore } from '@/store/commerce.store';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-
 export const api = axios.create({
-  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 api.interceptors.request.use((config) => {
+  config.baseURL = getPublicApiUrl();
   const state = useCommerceStore.getState();
   if (state.accessToken) {
     config.headers.Authorization = `Bearer ${state.accessToken}`;
@@ -39,7 +37,7 @@ api.interceptors.response.use(
 
       if (!refreshPromise) {
         refreshPromise = axios
-          .post(`${API_BASE_URL}/auth/refresh`, {
+          .post(`${getPublicApiUrl()}/auth/refresh`, {
             refreshToken: state.refreshToken,
           })
           .then((res) => {

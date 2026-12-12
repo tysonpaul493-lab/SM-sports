@@ -29,6 +29,24 @@ export class AuthService {
     private readonly queueService: QueueService,
   ) {}
 
+  private getJwtAccessSecret(): string {
+    const val = process.env.JWT_ACCESS_SECRET?.trim();
+    if (val) return val;
+    if (process.env.NODE_ENV !== 'production') {
+      return 'dev_super_secret_access_key_change_in_prod_32chars_min';
+    }
+    throw new Error('Missing JWT_ACCESS_SECRET in production');
+  }
+
+  private getStorefrontBaseUrl(): string {
+    const val = (process.env.STOREFRONT_URL ?? process.env.NEXT_PUBLIC_STOREFRONT_URL)?.trim();
+    if (val) return val.replace(/\/$/, '');
+    if (process.env.NODE_ENV !== 'production') {
+      return 'http://localhost:3000';
+    }
+    throw new BadRequestException('STOREFRONT_URL must be configured in production');
+  }
+
   private hashToken(raw: string): string {
     return crypto.createHash('sha256').update(raw).digest('hex');
   }
@@ -43,9 +61,7 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync(
       { sub: userId, email, role: roleSlug },
       {
-        secret:
-          process.env.JWT_ACCESS_SECRET ??
-          'dev_super_secret_access_key_change_in_prod_32chars_min',
+        secret: this.getJwtAccessSecret(),
         expiresIn: '15m',
       },
     );
@@ -162,7 +178,7 @@ export class AuthService {
     }
 
     const tokens = await this.issueTokens(user.id, user.email, user.role.slug, undefined, meta);
-    const verifyUrl = `${process.env.STOREFRONT_URL ?? 'http://localhost:3000'}/account/verify-email?token=${verifyRawToken}`;
+    const verifyUrl = `${this.getStorefrontBaseUrl()}/account/verify-email?token=${verifyRawToken}`;
 
     await this.queueService.enqueueNotification({
       kind: 'EMAIL',
@@ -247,9 +263,6 @@ export class AuthService {
     }
 
     await recordAttempt(true);
-    if (dto.guestSessionId) {
-      await this.mergeGuestCart(user.id, dto.guestSessionId);
-    }
 
     const tokens = await this.issueTokens(user.id, user.email, user.role.slug, undefined, meta);
 
@@ -358,7 +371,7 @@ export class AuthService {
       },
     });
 
-    const resetUrl = `${process.env.STOREFRONT_URL ?? 'http://localhost:3000'}/account/reset-password?token=${rawToken}`;
+    const resetUrl = `${this.getStorefrontBaseUrl()}/account/reset-password?token=${rawToken}`;
     await this.queueService.enqueueNotification({
       kind: 'EMAIL',
       to: user.email,

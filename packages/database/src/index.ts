@@ -10,9 +10,12 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 export function createPrismaClient(connectionString?: string): PrismaClient {
+  const configured = connectionString?.trim() || process.env.DATABASE_URL?.trim();
+  if (!configured && process.env.NODE_ENV === 'production') {
+    throw new Error('[SM Sports DB] Missing required DATABASE_URL environment variable');
+  }
   const url =
-    connectionString ??
-    process.env.DATABASE_URL ??
+    configured ??
     'postgresql://smsports:smsports_dev_pass@localhost:5432/sm_sports?schema=public';
 
   const pool =

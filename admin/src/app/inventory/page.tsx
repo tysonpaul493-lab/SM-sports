@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { formatInr, inrToPaise } from '@sm-sports/shared';
+import {
+  TableEmptyRow,
+  TableErrorRow,
+  TableSkeletonRows,
+  useAdminFeedback,
+} from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
 import { adminApi } from '@/lib/admin-api';
 
@@ -53,6 +59,7 @@ interface PurchaseOrderRow {
 
 export default function AdminInventoryPage() {
   const qc = useQueryClient();
+  const { showToast } = useAdminFeedback();
   const [tab, setTab] = useState<'stock' | 'movements' | 'suppliers'>('stock');
   const [alertFilter, setAlertFilter] = useState<'' | 'low' | 'out'>('');
   const [adjustVariantId, setAdjustVariantId] = useState('');
@@ -68,7 +75,12 @@ export default function AdminInventoryPage() {
   const [poQty, setPoQty] = useState('15');
   const [poCostInr, setPoCostInr] = useState('2500');
 
-  const { data: invRes } = useQuery<{ items: InventoryRow[] }>({
+  const {
+    data: invRes,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<{ items: InventoryRow[] }>({
     queryKey: ['admin-inventory', alertFilter],
     queryFn: async () => {
       const qs = alertFilter ? `?alert=${alertFilter}` : '';
@@ -95,14 +107,19 @@ export default function AdminInventoryPage() {
     e.preventDefault();
     const targetVariant = adjustVariantId || invRes?.items[0]?.variantId;
     if (!targetVariant) return;
-    await adminApi.post('/admin/inventory/adjust', {
-      variantId: targetVariant,
-      type: adjustType,
-      quantity: Number(adjustQty),
-      reason: adjustReason,
-    });
-    await qc.invalidateQueries({ queryKey: ['admin-inventory'] });
-    await qc.invalidateQueries({ queryKey: ['admin-movements'] });
+    try {
+      await adminApi.post('/admin/inventory/adjust', {
+        variantId: targetVariant,
+        type: adjustType,
+        quantity: Number(adjustQty),
+        reason: adjustReason,
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-inventory'] });
+      await qc.invalidateQueries({ queryKey: ['admin-movements'] });
+      showToast('Stock movement recorded');
+    } catch {
+      showToast('Failed to record stock movement', 'error');
+    }
   }
 
   async function createPo(e: React.FormEvent) {
@@ -110,17 +127,22 @@ export default function AdminInventoryPage() {
     const sId = poSupplierId || suppliers?.[0]?.id;
     const vId = poVariantId || invRes?.items[0]?.variantId;
     if (!sId || !vId) return;
-    await adminApi.post('/admin/suppliers/purchase-orders', {
-      supplierId: sId,
-      items: [
-        {
-          variantId: vId,
-          quantityOrdered: Number(poQty),
-          unitCostPaise: inrToPaise(Number(poCostInr)),
-        },
-      ],
-    });
-    await qc.invalidateQueries({ queryKey: ['admin-pos'] });
+    try {
+      await adminApi.post('/admin/suppliers/purchase-orders', {
+        supplierId: sId,
+        items: [
+          {
+            variantId: vId,
+            quantityOrdered: Number(poQty),
+            unitCostPaise: inrToPaise(Number(poCostInr)),
+          },
+        ],
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-pos'] });
+      showToast('Purchase order created');
+    } catch {
+      showToast('Failed to create purchase order', 'error');
+    }
   }
 
   return (
@@ -236,6 +258,17 @@ export default function AdminInventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFECE6]">
+                {isLoading ? <TableSkeletonRows cols={7} rows={5} /> : null}
+                {isError ? (
+                  <TableErrorRow
+                    cols={7}
+                    message="Could not load inventory ledger."
+                    onRetry={() => refetch()}
+                  />
+                ) : null}
+                {!isLoading && !isError && (invRes?.items ?? []).length === 0 ? (
+                  <TableEmptyRow cols={7} message="No inventory SKUs match this alert filter." />
+                ) : null}
                 {(invRes?.items ?? []).map((row) => (
                   <tr key={row.id}>
                     <td className="p-3.5 font-mono font-bold">{row.variant.sku}</td>

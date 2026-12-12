@@ -4,10 +4,9 @@ import { useEffect, useState } from 'react';
 import { AccountShell } from '@/components/account-shell';
 import { api } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
+import { getOptionalAdminUrl } from '@/lib/env';
 
-const ADMIN_PORTAL_URL = (
-  process.env.NEXT_PUBLIC_ADMIN_URL?.trim() || 'http://localhost:3001'
-).replace(/\/$/, '');
+const ADMIN_PORTAL_URL = getOptionalAdminUrl();
 
 export default function AccountProfilePage() {
   const user = useCommerceStore((s) => s.user);
@@ -126,7 +125,7 @@ export default function AccountProfilePage() {
         </form>
       </div>
 
-      {user && user.role !== 'CUSTOMER' ? (
+      {user && user.role !== 'CUSTOMER' && ADMIN_PORTAL_URL ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D4D0C7] bg-[#F7F6F2] p-5">
           <div>
             <p className="text-sm font-extrabold text-[#142E24]">Staff Operations Portal</p>

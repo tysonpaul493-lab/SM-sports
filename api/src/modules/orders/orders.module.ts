@@ -375,6 +375,16 @@ export class OrdersService {
     const settings = await this.prisma.storeSettings.findUnique({
       where: { id: 'default' },
     });
+    const isProd = process.env.NODE_ENV === 'production';
+    const legalName = settings?.legalName?.trim() || (!isProd ? 'SM Sports Retail Pvt. Ltd.' : '');
+    const gstin = settings?.gstin?.trim() || (!isProd ? '27AABCS1429B1Z5' : '');
+    const pan = settings?.pan?.trim() || (!isProd ? 'AABCS1429B' : '');
+    if (!legalName || !gstin) {
+      throw new BadRequestException(
+        'Configure seller legal business name and GSTIN in Admin Settings before generating GST invoices.',
+      );
+    }
+
     const addr = order.addressSnapshot as {
       recipientName?: string;
       line1?: string;
@@ -393,11 +403,13 @@ export class OrdersService {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
     });
 
-    doc.fontSize(18).fillColor('#142E24').text(settings?.legalName ?? 'SM Sports Retail Pvt. Ltd.');
+    doc.fontSize(18).fillColor('#142E24').text(legalName);
     doc.fontSize(9).fillColor('#444444');
-    doc.text(settings?.addressLine1 ?? 'Lower Parel, Mumbai');
-    doc.text(`${settings?.city ?? 'Mumbai'}, ${settings?.state ?? 'Maharashtra'} - ${settings?.postalCode ?? '400013'}`);
-    doc.text(`GSTIN: ${settings?.gstin ?? '27AABCS1429B1Z5'} | PAN: ${settings?.pan ?? 'AABCS1429B'}`);
+    if (settings?.addressLine1) doc.text(settings.addressLine1);
+    if (settings?.city || settings?.state || settings?.postalCode) {
+      doc.text(`${settings?.city ?? ''}, ${settings?.state ?? ''} - ${settings?.postalCode ?? ''}`);
+    }
+    doc.text(`GSTIN: ${gstin}${pan ? ` | PAN: ${pan}` : ''}`);
     doc.moveDown();
 
     doc.fontSize(14).fillColor('#111815').text('TAX INVOICE', { align: 'right' });

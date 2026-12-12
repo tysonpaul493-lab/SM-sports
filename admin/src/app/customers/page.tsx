@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { formatInr } from '@sm-sports/shared';
+import {
+  TableEmptyRow,
+  TableErrorRow,
+  TableSkeletonRows,
+  useAdminFeedback,
+} from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
 import { adminApi } from '@/lib/admin-api';
 
@@ -37,10 +43,16 @@ interface CustomerDetail {
 
 export default function AdminCustomersPage() {
   const qc = useQueryClient();
+  const { showToast, confirmAction } = useAdminFeedback();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data: customersRes } = useQuery<{ items: CustomerRow[] }>({
+  const {
+    data: customersRes,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<{ items: CustomerRow[] }>({
     queryKey: ['admin-customers', search],
     queryFn: async () => {
       const qs = search ? `?search=${encodeURIComponent(search)}` : '';
@@ -82,6 +94,17 @@ export default function AdminCustomersPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFECE6]">
+            {isLoading ? <TableSkeletonRows cols={6} rows={5} /> : null}
+            {isError ? (
+              <TableErrorRow
+                cols={6}
+                message="Could not fetch customer records from the backend."
+                onRetry={() => refetch()}
+              />
+            ) : null}
+            {!isLoading && !isError && (customersRes?.items ?? []).length === 0 ? (
+              <TableEmptyRow cols={6} message="No customers match the search query." />
+            ) : null}
             {(customersRes?.items ?? []).map((c) => (
               <tr key={c.id}>
                 <td className="p-3.5">
@@ -111,12 +134,29 @@ export default function AdminCustomersPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await adminApi.patch(`/admin/customers/${c.id}/status`, {
-                          isActive: !c.isActive,
-                        });
-                        await qc.invalidateQueries({ queryKey: ['admin-customers'] });
-                      }}
+                      onClick={() =>
+                        confirmAction({
+                          title: c.isActive
+                            ? `Disable ${c.firstName} ${c.lastName}?`
+                            : `Enable ${c.firstName} ${c.lastName}?`,
+                          message: c.isActive
+                            ? 'This customer will not be able to sign in or place orders until re-enabled.'
+                            : 'Restore customer sign-in and checkout access.',
+                          confirmText: c.isActive ? 'Disable Account' : 'Enable Account',
+                          destructive: c.isActive,
+                          onConfirm: async () => {
+                            try {
+                              await adminApi.patch(`/admin/customers/${c.id}/status`, {
+                                isActive: !c.isActive,
+                              });
+                              await qc.invalidateQueries({ queryKey: ['admin-customers'] });
+                              showToast(c.isActive ? 'Customer disabled' : 'Customer enabled');
+                            } catch {
+                              showToast('Failed to update customer status', 'error');
+                            }
+                          },
+                        })
+                      }
                       className="rounded-full border border-[#D4D0C7] px-3 py-1.5 font-bold cursor-pointer"
                     >
                       {c.isActive ? 'Disable' : 'Enable'}

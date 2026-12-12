@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { SmLogo } from '@sm-sports/ui';
+import { getOptionalAdminUrl } from '@/lib/env';
 
-const ADMIN_PORTAL_URL = (
-  process.env.NEXT_PUBLIC_ADMIN_URL?.trim() || 'http://localhost:3001'
-).replace(/\/$/, '');
+const ADMIN_PORTAL_URL = getOptionalAdminUrl();
 
 export function SiteFooter() {
   return (
@@ -57,15 +56,14 @@ export function SiteFooter() {
 
           <div>
             <h3 className="text-xs font-bold uppercase tracking-widest text-[#FF9F7A]">
-              Headquarters
+              Customer Support
             </h3>
             <div className="mt-4 space-y-2 text-sm text-[#C7CBC8]">
-              <p>Plot 42, Sports Complex Estate</p>
-              <p>Lower Parel, Mumbai 400013</p>
-              <p className="font-mono text-xs text-white">+91 22 4890 2211</p>
+              <p>Pan-India Express Dispatch</p>
+              <p>Verified Brand Warranty</p>
               <p className="text-xs text-[#A7ADA9]">support@smsports.in</p>
               <p className="pt-2 font-mono text-[11px] text-[#8A918D]">
-                GSTIN: 27AABCS1429B1Z5
+                GST Tax Invoices Issued Per Order
               </p>
             </div>
           </div>
@@ -75,14 +73,16 @@ export function SiteFooter() {
           <p>© {new Date().getFullYear()} SM Sports Retail Pvt. Ltd. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <p>All prices inclusive of applicable Indian GST.</p>
-            <a
-              href={ADMIN_PORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 font-semibold text-[#EFECE6] transition-colors hover:border-[#D95D39] hover:text-white"
-            >
-              Admin Portal ↗
-            </a>
+            {ADMIN_PORTAL_URL ? (
+              <a
+                href={ADMIN_PORTAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 font-semibold text-[#EFECE6] transition-colors hover:border-[#D95D39] hover:text-white"
+              >
+                Admin Portal ↗
+              </a>
+            ) : null}
           </div>
         </div>
       </div>

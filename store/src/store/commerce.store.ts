@@ -35,6 +35,7 @@ interface CommerceState {
   guestSessionId: string;
   isCartOpen: boolean;
   compareList: CompareProductSnapshot[];
+  wishlistIds: string[];
   recentlyViewed: RecentlyViewedItem[];
   setSession: (payload: {
     user: AuthUserSummary;
@@ -44,6 +45,8 @@ interface CommerceState {
   clearSession: () => void;
   setCartOpen: (open: boolean) => void;
   toggleCompare: (item: CompareProductSnapshot) => void;
+  setWishlistIds: (ids: string[]) => void;
+  toggleWishlistId: (id: string) => void;
   removeCompare: (id: string) => void;
   clearCompare: () => void;
   addRecentlyViewed: (item: RecentlyViewedItem) => void;
@@ -62,11 +65,21 @@ export const useCommerceStore = create<CommerceState>()(
       guestSessionId: generateSessionId(),
       isCartOpen: false,
       compareList: [],
+      wishlistIds: [],
       recentlyViewed: [],
       setSession: ({ user, accessToken, refreshToken }) =>
         set({ user, accessToken, refreshToken }),
-      clearSession: () => set({ user: null, accessToken: null, refreshToken: null }),
+      clearSession: () => set({ user: null, accessToken: null, refreshToken: null, wishlistIds: [] }),
       setCartOpen: (open) => set({ isCartOpen: open }),
+      setWishlistIds: (ids) => set({ wishlistIds: ids }),
+      toggleWishlistId: (id) => {
+        const list = get().wishlistIds;
+        set({
+          wishlistIds: list.includes(id)
+            ? list.filter((x) => x !== id)
+            : [...list, id],
+        });
+      },
       toggleCompare: (item) => {
         const list = get().compareList;
         const exists = list.some((p) => p.id === item.id);
