@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnpm-cache/
+.pnpm-state/
+.npm-cache/
+.tmp/
+.local-infra/
+.playwright/
+
+# Build outputs
+dist/
+.next/
+out/
+build/
+.turbo/
+packages/database/generated/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs & Test artifacts
+*.log
+coverage/
+playwright-report/
+test-results/
+uploads/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

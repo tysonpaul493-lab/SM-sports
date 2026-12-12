@@ -1,0 +1,245 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  BarChart3,
+  Boxes,
+  ExternalLink,
+  FileSpreadsheet,
+  FolderTree,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  PackageCheck,
+  Settings,
+  ShoppingBag,
+  Tag,
+  Users,
+  ChevronDown,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MotionPage, SmLogo } from '@sm-sports/ui';
+import { adminApi } from '@/lib/admin-api';
+import { useAdminAuthStore } from '@/store/admin-auth.store';
+
+const primaryNav = [
+  { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/products', label: 'Products', icon: ShoppingBag },
+  { href: '/orders', label: 'Orders', icon: PackageCheck },
+  { href: '/inventory', label: 'Inventory', icon: Boxes },
+  { href: '/reports', label: 'Reports', icon: FileSpreadsheet },
+];
+
+const secondaryNav = [
+  { href: '/categories', label: 'Categories & Brands', icon: FolderTree },
+  { href: '/customers', label: 'Customers & Support', icon: Users },
+  { href: '/coupons', label: 'Coupons & Offers', icon: Tag },
+  { href: '/marketing', label: 'Banners & Reviews', icon: Megaphone },
+  { href: '/settings', label: 'Settings & RBAC', icon: Settings },
+];
+
+const allNavItems = [...primaryNav, ...secondaryNav];
+const STOREFRONT_URL = (
+  process.env.NEXT_PUBLIC_STOREFRONT_URL ?? 'http://localhost:3000'
+).replace(/\/$/, '');
+
+export function AdminShell({
+  title,
+  subtitle,
+  actions,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const user = useAdminAuthStore((s) => s.user);
+  const refreshToken = useAdminAuthStore((s) => s.refreshToken);
+  const clearSession = useAdminAuthStore((s) => s.clearSession);
+  const [hydrated, setHydrated] = useState(false);
+  const isSecondaryActive = secondaryNav.some((item) => pathname.startsWith(item.href));
+  const [showMoreNav, setShowMoreNav] = useState(isSecondaryActive);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (hydrated && !user) {
+      router.replace('/login');
+    }
+  }, [hydrated, user, router]);
+
+  if (!hydrated || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] text-sm font-semibold text-[#646C68]">
+        Verifying admin session...
+      </div>
+    );
+  }
+
+  async function handleLogout() {
+    await adminApi.post('/auth/logout', { refreshToken }).catch(() => {});
+    clearSession();
+    router.replace('/login');
+  }
+
+  return (
+    <div className="flex min-h-screen bg-[#F7F6F2]">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E2DFD7] bg-[#111815] text-white lg:flex">
+        <div className="border-b border-white/10 px-5 py-5">
+          <SmLogo variant="dark" subtitle="Admin Console" />
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
+          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A918D]">
+            Daily Operations
+          </p>
+          {primaryNav.map((item) => {
+            const active =
+              item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${
+                  active
+                    ? 'text-white'
+                    : 'text-[#C7CBC8] hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="admin-nav-active"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-[#D95D39]"
+                  />
+                ) : null}
+                <item.icon className="relative z-10 h-4 w-4 shrink-0" />
+                <span className="relative z-10">{item.label}</span>
+              </Link>
+            );
+          })}
+
+          <div className="pt-4">
+            <button
+              type="button"
+              onClick={() => setShowMoreNav(!showMoreNav)}
+              className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A918D] hover:text-white cursor-pointer"
+            >
+              Store Setup &amp; Tools
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showMoreNav ? 'rotate-180' : ''}`}
+              />
+            </button>
+            <AnimatePresence initial={false}>
+              {showMoreNav ? (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="mt-1 space-y-1 overflow-hidden"
+                >
+                  {secondaryNav.map((item) => {
+                    const active = pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`relative flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'text-white'
+                            : 'text-[#A7ADA9] hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="admin-nav-active"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-xl bg-[#D95D39]"
+                          />
+                        ) : null}
+                        <item.icon className="relative z-10 h-4 w-4 shrink-0" />
+                        <span className="relative z-10">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+        </nav>
+
+        <div className="border-t border-white/10 p-4">
+          <div className="mb-3 rounded-xl bg-white/5 p-3">
+            <p className="text-xs font-bold text-white">
+              {user.firstName} {user.lastName}
+            </p>
+            <p className="truncate text-[11px] text-[#A7ADA9]">{user.email}</p>
+            <span className="mt-1.5 inline-block rounded-full bg-[#142E24] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FF9F7A]">
+              {user.role}
+            </span>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2 text-xs font-bold text-white hover:bg-white/10 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </motion.button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2DFD7] bg-white px-6 py-4">
+          <div>
+            <h1 className="font-[var(--font-display)] text-xl font-extrabold text-[#111815]">
+              {title}
+            </h1>
+            {subtitle ? <p className="text-xs text-[#646C68]">{subtitle}</p> : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {actions}
+            <a
+              href={STOREFRONT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D0C7] bg-[#F7F6F2] px-3.5 py-2 text-xs font-bold text-[#142E24] transition-colors hover:border-[#142E24] hover:bg-[#EFECE6]"
+            >
+              View Live Store <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <div className="flex items-center gap-2 rounded-full bg-[#EFECE6] px-3 py-1.5 text-xs font-bold text-[#142E24] lg:hidden">
+              <BarChart3 className="h-3.5 w-3.5" /> {user.role}
+            </div>
+          </div>
+        </header>
+
+        {/* Mobile Horizontal Nav */}
+        <div className="flex gap-2 overflow-x-auto border-b border-[#E2DFD7] bg-white px-4 py-2 lg:hidden">
+          {allNavItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
+                pathname === item.href ? 'bg-[#142E24] text-white' : 'bg-[#EFECE6] text-[#111815]'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <main className="flex-1 p-6">
+          <MotionPage key={pathname}>{children}</MotionPage>
+        </main>
+      </div>
+    </div>
+  );
+}

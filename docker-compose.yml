@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sm-sports-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smsports}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smsports_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-sm_sports}
+    ports:
+      - "5432:5432"
+    volumes:
+      - sm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smsports} -d ${POSTGRES_DB:-sm_sports}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sm-sports-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - sm_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    container_name: sm-sports-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:-sm_sports_meili_master_key_dev}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "7700:7700"
+    volumes:
+      - sm_meili_data:/meili_data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    container_name: sm-sports-api
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "4000:4000"
+
+  storefront:
+    build:
+      context: .
+      dockerfile: docker/storefront.Dockerfile
+    container_name: sm-sports-storefront
+    profiles: ["full"]
+    depends_on:
+      - api
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+
+  admin:
+    build:
+      context: .
+      dockerfile: docker/admin.Dockerfile
+    container_name: sm-sports-admin
+    profiles: ["full"]
+    depends_on:
+      - api
+    env_file:
+      - .env
+    ports:
+      - "3001:3001"
+
+volumes:
+  sm_postgres_data:
+  sm_redis_data:
+  sm_meili_data:
