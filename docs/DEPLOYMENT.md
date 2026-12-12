@@ -4,12 +4,14 @@
 
 Deploy **Storefront** and **Admin** as two independent Vercel projects pointing to this monorepo:
 
-1. **Storefront Project**:
-   - Root Directory: `store` (`store/vercel.json` preconfigured for Turborepo monorepo build)
-   - Env vars: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `NEXT_PUBLIC_STOREFRONT_URL`
-2. **Admin Project**:
+1. **Admin Project**:
    - Root Directory: `admin` (`admin/vercel.json` preconfigured for Turborepo monorepo build)
    - Env vars: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STOREFRONT_URL`, `NEXT_PUBLIC_ADMIN_URL`
+2. **Storefront Project**:
+   - Root Directory: `store` (`store/vercel.json` preconfigured for Turborepo monorepo build)
+   - Env vars: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `NEXT_PUBLIC_STOREFRONT_URL`, `NEXT_PUBLIC_ADMIN_URL`
+
+   > Note: Once both projects are deployed on Vercel, copy your Admin Vercel URL (e.g., `https://sm-sports-admin.vercel.app`) into `NEXT_PUBLIC_ADMIN_URL` on the **Storefront** project so the footer/staff `Admin Portal` links open your live Admin Console, and copy your Storefront Vercel URL into `NEXT_PUBLIC_STOREFRONT_URL` on **Admin** and `CORS_ORIGINS` on **API**.
 
 ## 2. Backend & Workers (Railway or Render)
 

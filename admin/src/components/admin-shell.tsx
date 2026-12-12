@@ -198,7 +198,7 @@ export function AdminShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2DFD7] bg-white px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DFD7] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
             <h1 className="font-[var(--font-display)] text-xl font-extrabold text-[#111815]">
               {title}
@@ -236,7 +236,7 @@ export function AdminShell({
           ))}
         </div>
 
-        <main className="flex-1 p-6">
+        <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6">
           <MotionPage key={pathname}>{children}</MotionPage>
         </main>
       </div>

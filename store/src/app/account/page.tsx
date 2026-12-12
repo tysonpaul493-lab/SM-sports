@@ -5,6 +5,10 @@ import { AccountShell } from '@/components/account-shell';
 import { api } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
+const ADMIN_PORTAL_URL = (
+  process.env.NEXT_PUBLIC_ADMIN_URL?.trim() || 'http://localhost:3001'
+).replace(/\/$/, '');
+
 export default function AccountProfilePage() {
   const user = useCommerceStore((s) => s.user);
   const setSession = useCommerceStore((s) => s.setSession);
@@ -114,13 +118,32 @@ export default function AccountProfilePage() {
           />
           <button
             type="submit"
-            className="rounded-full bg-[#E85D2A] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
+            className="rounded-full bg-[#D95D39] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
           >
             Update Password
           </button>
           {pwMsg ? <p className="text-xs font-semibold text-[#142E24]">{pwMsg}</p> : null}
         </form>
       </div>
+
+      {user && user.role !== 'CUSTOMER' ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D4D0C7] bg-[#F7F6F2] p-5">
+          <div>
+            <p className="text-sm font-extrabold text-[#142E24]">Staff Operations Portal</p>
+            <p className="text-xs text-[#646C68]">
+              Signed in as {user.role}. Launch the connected SM Sports Admin Console.
+            </p>
+          </div>
+          <a
+            href={ADMIN_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-sheen inline-flex items-center gap-2 rounded-full bg-[#142E24] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#D95D39]"
+          >
+            Open Admin Console ↗
+          </a>
+        </div>
+      ) : null}
     </AccountShell>
   );
 }

@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { SmLogo } from '@sm-sports/ui';
 
+const ADMIN_PORTAL_URL = (
+  process.env.NEXT_PUBLIC_ADMIN_URL?.trim() || 'http://localhost:3001'
+).replace(/\/$/, '');
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-[#E2DFD7] bg-[#111815] text-[#EFECE6]">
@@ -69,7 +73,17 @@ export function SiteFooter() {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#8A918D] sm:flex-row">
           <p>© {new Date().getFullYear()} SM Sports Retail Pvt. Ltd. All rights reserved.</p>
-          <p>All prices inclusive of applicable Indian GST.</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <p>All prices inclusive of applicable Indian GST.</p>
+            <a
+              href={ADMIN_PORTAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 font-semibold text-[#EFECE6] transition-colors hover:border-[#D95D39] hover:text-white"
+            >
+              Admin Portal ↗
+            </a>
+          </div>
         </div>
       </div>
     </footer>

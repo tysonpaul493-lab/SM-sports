@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-screen bg-[#F7F6F2] text-[#111815] antialiased">
         <StorefrontProviders>
           <SiteHeader categories={categories} />
-          <main className="min-h-[75vh]">{children}</main>
+          <main className="min-h-[75vh] overflow-x-clip">{children}</main>
           <SiteFooter />
           <CartDrawer />
         </StorefrontProviders>

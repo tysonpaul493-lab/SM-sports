@@ -128,7 +128,7 @@ export default function AdminInventoryPage() {
       title="Inventory, Stock Ledger & Suppliers"
       subtitle="Real-time stock adjustments, reservations, low/out-of-stock alerts, and purchase orders"
       actions={
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {(
             [
               { id: 'stock', label: 'Stock Levels' },
@@ -159,7 +159,7 @@ export default function AdminInventoryPage() {
             <select
               value={adjustVariantId || invRes?.items[0]?.variantId || ''}
               onChange={(e) => setAdjustVariantId(e.target.value)}
-              className="h-10 rounded-xl border border-[#D4D0C7] px-3 text-xs sm:col-span-2"
+              className="h-10 w-full min-w-0 rounded-xl border border-[#D4D0C7] px-3 text-xs sm:col-span-2"
             >
               {(invRes?.items ?? []).map((row) => (
                 <option key={row.variantId} value={row.variantId}>
@@ -201,7 +201,7 @@ export default function AdminInventoryPage() {
             />
           </form>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {[
               { id: '' as const, label: 'All SKUs' },
               { id: 'low' as const, label: 'Low Stock Alerts' },
@@ -328,7 +328,7 @@ export default function AdminInventoryPage() {
             <select
               value={poVariantId || invRes?.items[0]?.variantId || ''}
               onChange={(e) => setPoVariantId(e.target.value)}
-              className="h-10 rounded-xl border border-[#D4D0C7] px-3 text-xs sm:col-span-2"
+              className="h-10 w-full min-w-0 rounded-xl border border-[#D4D0C7] px-3 text-xs sm:col-span-2"
             >
               {(invRes?.items ?? []).map((r) => (
                 <option key={r.variantId} value={r.variantId}>

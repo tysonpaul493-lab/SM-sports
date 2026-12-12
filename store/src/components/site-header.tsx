@@ -88,15 +88,15 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
         for 15% Off Pro Gear · GST Tax Invoices on Every Order
       </div>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        <div className="flex shrink-0 items-center gap-4">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-4">
           <motion.button
             type="button"
             whileHover={{ scale: 1.06 }}
             whileTap={{ scale: 0.92 }}
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
-            className="rounded-full p-2 text-[#111815] hover:bg-[#EFECE6] lg:hidden cursor-pointer"
+            className="rounded-full p-1.5 text-[#111815] hover:bg-[#EFECE6] sm:p-2 lg:hidden cursor-pointer"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </motion.button>
@@ -105,7 +105,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             <SmLogo subtitle="Pro Athletics" />
           </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="hidden items-center gap-0.5 lg:flex xl:gap-1">
             <div
               className="relative"
               onMouseEnter={() => setMegaOpen(true)}
@@ -113,7 +113,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             >
               <Link
                 href="/shop"
-                className="flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold text-[#111815] hover:bg-[#EFECE6]"
+                className="flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-semibold text-[#111815] hover:bg-[#EFECE6] xl:px-3.5 xl:text-sm"
               >
                 All Sports <ChevronDown className="h-3.5 w-3.5" />
               </Link>
@@ -124,7 +124,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute left-0 top-full w-[760px] rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-2xl"
+                    className="absolute left-0 top-full w-[min(760px,calc(100vw-2rem))] rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-2xl"
                   >
                     <div className="grid grid-cols-3 gap-5">
                       {categories.map((cat) => (
@@ -160,11 +160,13 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             </div>
 
             {['cricket', 'running', 'football', 'badminton', 'outdoor', 'gym'].map(
-              (slug) => (
+              (slug, idx) => (
                 <Link
                   key={slug}
                   href={`/category/${slug}`}
-                  className="rounded-full px-2.5 py-1.5 text-sm font-semibold capitalize text-[#111815] transition hover:bg-[#EFECE6]"
+                  className={`whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-semibold capitalize text-[#111815] transition hover:bg-[#EFECE6] xl:px-2.5 xl:text-sm ${
+                    idx >= 4 ? 'hidden xl:inline-block' : ''
+                  }`}
                 >
                   {slug}
                 </Link>
@@ -174,7 +176,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
         </div>
 
         {/* Meilisearch Autocomplete Search */}
-        <div className="relative hidden min-w-[200px] flex-1 max-w-xs md:block">
+        <div className="relative hidden min-w-0 max-w-[155px] flex-1 md:block xl:max-w-xs">
           <form onSubmit={handleSearchSubmit}>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646C68]" />
@@ -232,12 +234,12 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
         </div>
 
         {/* Action Icons */}
-        <div className="flex items-center gap-1.5">
-          <motion.div whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <motion.div whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }} className="hidden sm:block">
             <Link
               href="/compare"
               aria-label="Compare products"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6]"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6] sm:h-10 sm:w-10"
             >
               <Scale className="h-4 w-4" />
               {compareCount > 0 ? (
@@ -252,7 +254,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             <Link
               href="/account/wishlist"
               aria-label="Wishlist"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6]"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#111815] hover:bg-[#EFECE6] sm:h-10 sm:w-10"
             >
               <Heart className="h-4 w-4" />
             </Link>
@@ -261,7 +263,8 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} className="shrink-0">
             <Link
               href={user ? '/account' : '/account/login'}
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#D4D0C7] bg-white px-3.5 py-2 text-xs font-bold text-[#111815] transition-colors hover:border-[#142E24]"
+              aria-label={user ? user.firstName : 'Sign In'}
+              className="flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#D4D0C7] bg-white px-2.5 text-xs font-bold text-[#111815] transition-colors hover:border-[#142E24] sm:h-auto sm:px-3.5 sm:py-2"
             >
               <User className="h-4 w-4 shrink-0 text-[#142E24]" />
               <span className="hidden whitespace-nowrap sm:inline">{user ? user.firstName : 'Sign In'}</span>
@@ -275,7 +278,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             transition={{ type: 'spring', stiffness: 450, damping: 22 }}
             onClick={() => setCartOpen(true)}
             aria-label="Open cart"
-            className="btn-sheen relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#142E24] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#D95D39] cursor-pointer"
+            className="btn-sheen relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#142E24] px-3 text-xs font-bold text-white transition-colors hover:bg-[#D95D39] sm:h-auto sm:gap-2 sm:px-4 sm:py-2 cursor-pointer"
           >
             <ShoppingBag className="h-4 w-4" />
             <span className="hidden sm:inline">Bag</span>
@@ -309,6 +312,29 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
                 className="h-10 w-full rounded-full border border-[#D4D0C7] px-4 text-sm"
               />
             </form>
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Link
+                href="/shop"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-full bg-[#142E24] px-3.5 py-1.5 text-xs font-bold text-white"
+              >
+                All Products
+              </Link>
+              <Link
+                href="/compare"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-full border border-[#D4D0C7] px-3.5 py-1.5 text-xs font-bold text-[#142E24]"
+              >
+                Compare ({compareCount})
+              </Link>
+              <Link
+                href={user ? '/account' : '/account/login'}
+                onClick={() => setMobileOpen(false)}
+                className="rounded-full border border-[#D4D0C7] px-3.5 py-1.5 text-xs font-bold text-[#142E24]"
+              >
+                {user ? 'My Account' : 'Sign In'}
+              </Link>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {categories.map((cat) => (
                 <Link

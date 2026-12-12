@@ -20,9 +20,13 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   body {
+    max-width: 100%;
+    overflow-x: clip;
     background-color: var(--color-canvas);
     color: var(--color-obsidian);
     font-family: var(--font-sans);

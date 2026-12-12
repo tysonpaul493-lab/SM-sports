@@ -69,7 +69,7 @@ export function HeroSlider({ banners }: { banners: HeroBannerItem[] }) {
           </p>
         </motion.div>
 
-        <div className="relative z-10 flex min-h-[480px] flex-col justify-between p-8 sm:min-h-[560px] sm:p-12 lg:max-w-2xl lg:p-16">
+        <div className="relative z-10 flex min-h-[440px] flex-col justify-between p-5 sm:min-h-[540px] sm:p-10 lg:max-w-2xl lg:p-14">
           <AnimatePresence mode="wait">
             <motion.div
               key={`copy-${active.id}`}
@@ -90,7 +90,7 @@ export function HeroSlider({ banners }: { banners: HeroBannerItem[] }) {
                 </motion.span>
               ) : null}
 
-              <h1 className="mt-6 font-[var(--font-display)] text-4xl font-extrabold leading-[1.06] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              <h1 className="mt-5 font-[var(--font-display)] text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:mt-6 sm:text-5xl lg:text-6xl">
                 {active.title}
               </h1>
 
@@ -100,7 +100,7 @@ export function HeroSlider({ banners }: { banners: HeroBannerItem[] }) {
                 </p>
               ) : null}
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
                 <motion.div
                   whileHover={{ scale: 1.04, y: -2 }}
                   whileTap={{ scale: 0.96 }}
@@ -108,7 +108,7 @@ export function HeroSlider({ banners }: { banners: HeroBannerItem[] }) {
                 >
                   <Link
                     href={active.ctaLink ?? '/shop'}
-                    className="btn-sheen group inline-flex items-center gap-2 rounded-full bg-[#F7F6F2] px-7 py-3.5 text-sm font-extrabold text-[#142E24] shadow-lg transition-colors hover:bg-white"
+                    className="btn-sheen group inline-flex items-center gap-2 rounded-full bg-[#F7F6F2] px-5 py-3 text-xs font-extrabold text-[#142E24] shadow-lg transition-colors hover:bg-white sm:px-7 sm:py-3.5 sm:text-sm"
                   >
                     {active.ctaText ?? 'Shop Collection'}
                     <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -121,7 +121,7 @@ export function HeroSlider({ banners }: { banners: HeroBannerItem[] }) {
                 >
                   <Link
                     href="/shop?bestSeller=true"
-                    className="btn-sheen inline-flex items-center gap-2 rounded-full bg-[#D95D39] px-6 py-3.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#B84727]"
+                    className="btn-sheen inline-flex items-center gap-2 rounded-full bg-[#D95D39] px-5 py-3 text-xs font-bold text-white shadow-lg transition-colors hover:bg-[#B84727] sm:px-6 sm:py-3.5 sm:text-sm"
                   >
                     Best Sellers
                   </Link>
