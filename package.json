@@ -9,9 +9,9 @@
   "scripts": {
     "dev:store": "pnpm --dir store dev",
     "dev:admin": "pnpm --dir admin dev",
-    "build:store": "pnpm --dir store build",
-    "build:admin": "pnpm --dir admin build",
-    "build": "pnpm --dir store build && pnpm --dir admin build",
+    "build:store": "pnpm --dir store install --frozen-lockfile && pnpm --dir store build",
+    "build:admin": "pnpm --dir admin install --frozen-lockfile && pnpm --dir admin build",
+    "build": "node -e \"if(process.env.VERCEL){console.error('\\n[VERCEL CONFIG ERROR] Root Directory is not set. Set Root Directory to \\\"store\\\" (Storefront) or \\\"admin\\\" (Admin) in Vercel Project Settings.\\n');process.exit(1)}\" && pnpm --dir store build && pnpm --dir admin build",
     "typecheck": "pnpm --dir store typecheck && pnpm --dir admin typecheck"
   }
 }
