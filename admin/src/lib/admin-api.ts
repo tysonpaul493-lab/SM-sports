@@ -1,64 +1,36 @@
-'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { localAdminRequest } from './local-engine';
 
-import axios from 'axios';
-import { getAdminApiUrl } from '@/lib/env';
-import { useAdminAuthStore } from '@/store/admin-auth.store';
+export interface AdminRequestOptions {
+  headers?: Record<string, string>;
+  responseType?: 'json' | 'blob';
+  params?: Record<string, unknown>;
+}
 
-export const adminApi = axios.create({
-  headers: { 'Content-Type': 'application/json' },
-});
-
-adminApi.interceptors.request.use((config) => {
-  config.baseURL = getAdminApiUrl();
-  const token = useAdminAuthStore.getState().accessToken;
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-let refreshPromise: Promise<string | null> | null = null;
-
-adminApi.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
-      original._retry = true;
-      const state = useAdminAuthStore.getState();
-      if (!state.refreshToken) {
-        state.clearSession();
-        return Promise.reject(error);
-      }
-
-      if (!refreshPromise) {
-        refreshPromise = axios
-          .post(`${getAdminApiUrl()}/auth/refresh`, {
-            refreshToken: state.refreshToken,
-          })
-          .then((res) => {
-            useAdminAuthStore.getState().setSession({
-              user: res.data.user,
-              accessToken: res.data.accessToken,
-              refreshToken: res.data.refreshToken,
-            });
-            return res.data.accessToken as string;
-          })
-          .catch(() => {
-            useAdminAuthStore.getState().clearSession();
-            return null;
-          })
-          .finally(() => {
-            refreshPromise = null;
-          });
-      }
-
-      const nextToken = await refreshPromise;
-      if (nextToken) {
-        original.headers.Authorization = `Bearer ${nextToken}`;
-        return adminApi(original);
-      }
+function appendParams(url: string, params?: Record<string, unknown>): string {
+  if (!params) return url;
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v));
     }
-    return Promise.reject(error);
+  });
+  const qs = sp.toString();
+  if (!qs) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}${qs}`;
+}
+
+export const adminApi = {
+  get<T = any>(url: string, options?: AdminRequestOptions): Promise<{ data: T }> {
+    return localAdminRequest<T>('GET', appendParams(url, options?.params));
   },
-);
+  post<T = any>(url: string, data?: any, options?: AdminRequestOptions): Promise<{ data: T }> {
+    return localAdminRequest<T>('POST', appendParams(url, options?.params), data);
+  },
+  patch<T = any>(url: string, data?: any, options?: AdminRequestOptions): Promise<{ data: T }> {
+    return localAdminRequest<T>('PATCH', appendParams(url, options?.params), data);
+  },
+  delete<T = any>(url: string, options?: AdminRequestOptions): Promise<{ data: T }> {
+    return localAdminRequest<T>('DELETE', appendParams(url, options?.params));
+  },
+};

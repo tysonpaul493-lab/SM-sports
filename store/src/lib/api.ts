@@ -1,68 +1,36 @@
-'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { localClientRequest } from './local-engine';
 
-import axios from 'axios';
-import { getPublicApiUrl } from '@/lib/env';
-import { useCommerceStore } from '@/store/commerce.store';
+export interface RequestOptions {
+  headers?: Record<string, string>;
+  responseType?: 'json' | 'blob';
+  params?: Record<string, unknown>;
+}
 
-export const api = axios.create({
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-api.interceptors.request.use((config) => {
-  config.baseURL = getPublicApiUrl();
-  const state = useCommerceStore.getState();
-  if (state.accessToken) {
-    config.headers.Authorization = `Bearer ${state.accessToken}`;
-  }
-  if (state.guestSessionId) {
-    config.headers['x-cart-session'] = state.guestSessionId;
-  }
-  return config;
-});
-
-let refreshPromise: Promise<string | null> | null = null;
-
-api.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
-      original._retry = true;
-      const state = useCommerceStore.getState();
-      if (!state.refreshToken) {
-        return Promise.reject(error);
-      }
-
-      if (!refreshPromise) {
-        refreshPromise = axios
-          .post(`${getPublicApiUrl()}/auth/refresh`, {
-            refreshToken: state.refreshToken,
-          })
-          .then((res) => {
-            useCommerceStore.getState().setSession({
-              user: res.data.user,
-              accessToken: res.data.accessToken,
-              refreshToken: res.data.refreshToken,
-            });
-            return res.data.accessToken as string;
-          })
-          .catch(() => {
-            useCommerceStore.getState().clearSession();
-            return null;
-          })
-          .finally(() => {
-            refreshPromise = null;
-          });
-      }
-
-      const newToken = await refreshPromise;
-      if (newToken) {
-        original.headers.Authorization = `Bearer ${newToken}`;
-        return api(original);
-      }
+function appendParams(url: string, params?: Record<string, unknown>): string {
+  if (!params) return url;
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v));
     }
-    return Promise.reject(error);
+  });
+  const qs = sp.toString();
+  if (!qs) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}${qs}`;
+}
+
+export const api = {
+  get<T = any>(url: string, options?: RequestOptions): Promise<{ data: T }> {
+    return localClientRequest<T>('GET', appendParams(url, options?.params));
   },
-);
+  post<T = any>(url: string, data?: any, options?: RequestOptions): Promise<{ data: T }> {
+    return localClientRequest<T>('POST', appendParams(url, options?.params), data);
+  },
+  patch<T = any>(url: string, data?: any, options?: RequestOptions): Promise<{ data: T }> {
+    return localClientRequest<T>('PATCH', appendParams(url, options?.params), data);
+  },
+  delete<T = any>(url: string, options?: RequestOptions): Promise<{ data: T }> {
+    return localClientRequest<T>('DELETE', appendParams(url, options?.params));
+  },
+};

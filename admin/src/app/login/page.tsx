@@ -140,6 +140,17 @@ export default function AdminLoginPage() {
             <Lock className="h-4 w-4" />
             {loading ? 'Authenticating...' : needs2Fa ? 'Verify 2FA & Enter' : 'Sign In'}
           </motion.button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEmail('superadmin@smsports.in');
+              setPassword('Admin@12345');
+            }}
+            className="h-10 w-full rounded-full border border-[#D4D0C7] bg-[#F7F6F2] text-xs font-bold text-[#142E24] transition hover:bg-[#EFECE6] cursor-pointer"
+          >
+            Fill Demo Super Admin (superadmin@smsports.in)
+          </button>
         </form>
       </MotionPage>
     </div>

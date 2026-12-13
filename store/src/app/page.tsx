@@ -88,21 +88,8 @@ export default async function HomePage() {
     (b) => b.placement === 'CAMPAIGN_TOP',
   );
 
-  const apiOffline = !cms && !categories;
-
   return (
     <MotionPage className="space-y-16 pb-20">
-      {apiOffline ? (
-        <div className="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950">
-            <p className="font-bold">Store catalog service is currently unreachable.</p>
-            <p className="mt-1 text-xs text-amber-800">
-              Verify <code className="font-mono font-semibold">NEXT_PUBLIC_API_URL</code> and ensure the SM Sports API server is online.
-            </p>
-          </div>
-        </div>
-      ) : null}
-
       {/* 1. Hero Slider */}
       <HeroSlider banners={heroBanners} />
 

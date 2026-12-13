@@ -1,7 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "installCommand": "cd .. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd .. && pnpm exec turbo run build --filter=@sm-sports/admin",
-  "outputDirectory": ".next"
+  "framework": "nextjs"
 }

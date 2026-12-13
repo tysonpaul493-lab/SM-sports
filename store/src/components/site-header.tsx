@@ -56,10 +56,11 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
     }
     let cancelled = false;
     api
-      .get<{ items: Array<{ productId: string }> }>('/wishlist')
+      .get<Array<{ productId: string }> | { items: Array<{ productId: string }> }>('/wishlist')
       .then((res) => {
         if (!cancelled) {
-          setWishlistIds((res.data.items ?? []).map((i) => i.productId));
+          const list = Array.isArray(res.data) ? res.data : (res.data.items ?? []);
+          setWishlistIds(list.map((i) => i.productId));
         }
       })
       .catch(() => {

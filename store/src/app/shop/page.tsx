@@ -23,14 +23,11 @@ export default async function ShopPage(props: {
     serverFetch<Array<{ id: string; name: string; slug: string }>>('/brands', { revalidate: 120 }),
   ]);
 
-  if (!catalog && !categories) {
+  if (!catalog) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16">
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-950">
-          <p className="font-bold">Catalog API connection unavailable.</p>
-          <p className="mt-1 text-xs text-amber-800">
-            Ensure <code className="font-mono font-semibold">NEXT_PUBLIC_API_URL</code> points to your running NestJS API and PostgreSQL database.
-          </p>
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-sm text-[#111815]">
+          <p className="font-bold">No products matched your current catalog filter.</p>
         </div>
       </div>
     );

@@ -22,6 +22,7 @@ function LoginForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -108,6 +109,17 @@ function LoginForm() {
           >
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </motion.button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setValue('email', 'arjun.mehta@example.com');
+              setValue('password', 'Customer@12345');
+            }}
+            className="h-10 w-full rounded-full border border-[#D4D0C7] bg-[#F7F6F2] text-xs font-bold text-[#142E24] transition hover:bg-[#EFECE6] cursor-pointer"
+          >
+            Fill Demo Customer (arjun.mehta@example.com)
+          </button>
         </form>
 
         <p className="mt-6 text-center text-xs text-[#646C68]">

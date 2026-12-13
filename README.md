@@ -1,58 +1,47 @@
-# SM Sports — Production Sports Ecommerce Platform
+# SM Sports — Standalone Sports Ecommerce & Admin Suite
 
-Full-stack, production-oriented sports retail platform built with a Turborepo + pnpm monorepo and Node.js 22.x.
+SM Sports consists of two **100% independent, frontend-only Next.js 16 applications** with zero backend server, database, Docker, or monorepo workspace dependencies:
 
-## Architecture
+- `store/` — **SM Sports Customer Storefront** (App Router, Tailwind CSS 4, Motion, Zustand, Zod)
+- `admin/` — **SM Sports Admin Dashboard** (App Router, Tailwind CSS 4, Recharts, TanStack Query, Motion)
 
-- **`store`** (`@sm-sports/storefront`) — Customer storefront (Next.js 16 App Router, React 19, Tailwind CSS 4, Radix UI, Motion, Zustand, TanStack Query, React Hook Form + Zod, Axios, Razorpay Checkout).
-- **`admin`** (`@sm-sports/admin`) — Independent operations & analytics portal (Next.js 16 App Router, RBAC across 8 admin roles, optional TOTP 2FA, Recharts analytics, Monthly Product & GST reports, CSV/Excel exports).
-- **`api`** (`@sm-sports/api`) — Modular NestJS 11 backend with Fastify adapter, Passport JWT + refresh token rotation, Swagger OpenAPI (`/api/docs`), Razorpay payments/webhooks/refunds, PDFKit GST tax invoices, Shiprocket shipping, Resend email, Cloudinary/R2 media uploads, plus optional Redis/BullMQ & Meilisearch (with direct inline dispatch and PostgreSQL search fallbacks when omitted).
-- **`packages/database`** (`@sm-sports/database`) — PostgreSQL + Prisma 7 ORM (`@prisma/adapter-pg`), migrations, safe production taxonomy seed, and one-time Super Admin bootstrapper.
-- **Shared Packages**: `@sm-sports/ui`, `@sm-sports/shared`, `@sm-sports/validation`, `@sm-sports/config`.
+Both apps ship with built-in Indian sports catalog data (15 categories, 56+ SKUs, SG, SS, Nivia, Yonex, Campus, Boldfit, Cosco, Konex) and persist interactive state (`cart`, `wishlist`, `orders`, `reviews`, `products`, `inventory`, `coupons`, `banners`, `settings`) in browser `localStorage`.
 
-## Lightweight Local Setup (Docker Not Required)
+---
 
-Prerequisites: **Node.js 22.x**, **pnpm 12+**, and a reachable **PostgreSQL 16** database (local or managed Neon/Supabase). Redis, Meilisearch, and Docker are strictly optional.
+## Independent Local Development
+
+### Customer Storefront (`http://localhost:3000`)
 
 ```bash
-# 1. Install workspace dependencies
-pnpm install --frozen-lockfile
-
-# 2. Configure environment variables
-cp .env.example .env
-# Set DATABASE_URL (and strong JWT/ENCRYPTION secrets for production)
-
-# 3. Generate Prisma client, apply migrations, and seed database
-pnpm db:generate
-pnpm db:deploy
-pnpm db:seed
-
-# 4. Start API (4000), Storefront (3000), and Admin (3001)
+cd store
+pnpm install
 pnpm dev
 ```
 
-*(Optional Docker helper if you want local containerized Postgres/Redis/Meilisearch: `pnpm infra:up`.)*
+Demo Customer Account: `arjun.mehta@example.com` / `Customer@12345`
 
-## Production Bootstrap (Safe First-Time Setup)
-
-In `NODE_ENV=production`, `pnpm db:seed` seeds roles, permissions, categories, and catalog structure **without** demo admin accounts, sample customers, fake orders, or placeholder GSTIN values. Create the initial Super Admin once using:
+### Admin Dashboard (`http://localhost:3001`)
 
 ```bash
-NODE_ENV=production pnpm db:deploy
-NODE_ENV=production pnpm db:seed
-ADMIN_BOOTSTRAP_EMAIL="owner@yourdomain.com" ADMIN_BOOTSTRAP_PASSWORD="YourStrongPassword123!" pnpm --filter @sm-sports/database bootstrap:admin
+cd admin
+pnpm install
+pnpm dev
 ```
 
-Then configure Seller Legal Name, GSTIN, State Code, and Support Contact in **Admin -> Settings** before issuing live GST tax invoices.
+Demo Super Admin Account: `superadmin@smsports.in` / `Admin@12345`
 
-## Verification & Deployment
+---
 
-```bash
-pnpm typecheck
-pnpm lint
-pnpm build
-pnpm --filter @sm-sports/api test
-pnpm test:e2e
-```
+## Vercel Deployment (Zero Backend Required)
 
-See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for Vercel (Storefront + Admin), Railway/Render (NestJS API), and Neon/Supabase environment instructions.
+Deploy each folder as an independent Vercel Project using default Next.js settings (no custom install/build command overrides):
+
+| Project | Root Directory | Framework Preset | Node.js |
+|---|---|---|---|
+| **SM Sports Storefront** | `store` | Next.js | 22.x |
+| **SM Sports Admin** | `admin` | Next.js | 22.x |
+
+Optional cross-link environment variables:
+- Storefront: `NEXT_PUBLIC_STOREFRONT_URL`, `NEXT_PUBLIC_ADMIN_URL`
+- Admin: `NEXT_PUBLIC_STOREFRONT_URL`, `NEXT_PUBLIC_ADMIN_URL`

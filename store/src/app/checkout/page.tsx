@@ -57,6 +57,12 @@ function CheckoutContent() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+  const [simRazorpay, setSimRazorpay] = useState<{
+    orderId: string;
+    orderNumber: string;
+    razorpayOrderId: string;
+    amountPaise: number;
+  } | null>(null);
 
   const {
     register,
@@ -158,6 +164,16 @@ function CheckoutContent() {
       if (paymentMethod === 'COD' || !data.razorpay) {
         await refetch();
         router.push(`/orders/${data.order.orderNumber}`);
+        return;
+      }
+
+      if (data.razorpay.keyId === 'rzp_demo_frontend') {
+        setSimRazorpay({
+          orderId: data.order.id,
+          orderNumber: data.order.orderNumber,
+          razorpayOrderId: data.razorpay.razorpayOrderId,
+          amountPaise: data.razorpay.amountPaise,
+        });
         return;
       }
 
@@ -501,6 +517,81 @@ function CheckoutContent() {
           </p>
         </div>
       </div>
+
+      {simRazorpay ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#E2DFD7] bg-white shadow-2xl">
+            <div className="bg-[#142E24] px-6 py-5 text-white">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#FF9F7A]">
+                  Razorpay Checkout
+                </span>
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold">
+                  {simRazorpay.razorpayOrderId}
+                </span>
+              </div>
+              <h3 className="mt-2 font-[var(--font-display)] text-2xl font-extrabold">
+                SM Sports India
+              </h3>
+              <p className="mt-1 font-mono text-xl font-extrabold text-[#E6D5B8]">
+                {formatInr(simRazorpay.amountPaise)}
+              </p>
+            </div>
+            <div className="space-y-4 p-6 text-xs">
+              <p className="text-[#454D49]">
+                Paying for order <strong className="font-mono text-[#111815]">{simRazorpay.orderNumber}</strong>{' '}
+                via <strong className="text-[#142E24]">{paymentMethod.replace('RAZORPAY_', '')}</strong>.
+              </p>
+              <div className="flex flex-col gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post('/payments/razorpay/verify', {
+                      orderId: simRazorpay.orderId,
+                      razorpayOrderId: simRazorpay.razorpayOrderId,
+                      razorpayPaymentId: `pay_sim_${Date.now()}`,
+                      razorpaySignature: `sig_sim_${Date.now()}`,
+                    });
+                    await refetch();
+                    const num = simRazorpay.orderNumber;
+                    setSimRazorpay(null);
+                    router.push(`/orders/${num}`);
+                  }}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#142E24] font-bold text-white transition hover:bg-[#1E4536] cursor-pointer"
+                >
+                  <CheckCircle2 className="h-4 w-4" /> Complete Payment ({formatInr(simRazorpay.amountPaise)})
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post('/payments/razorpay/failed', {
+                      orderId: simRazorpay.orderId,
+                      razorpayOrderId: simRazorpay.razorpayOrderId,
+                      description: 'Simulated payment decline at gateway',
+                    });
+                    setSimRazorpay(null);
+                    setErrorMsg('Payment failed at gateway simulation. Order stock restored.');
+                    setSubmitting(false);
+                  }}
+                  className="h-10 w-full rounded-full border border-red-200 bg-red-50 font-bold text-red-700 transition hover:bg-red-100 cursor-pointer"
+                >
+                  Simulate Failed Payment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSimRazorpay(null);
+                    setSubmitting(false);
+                  }}
+                  className="h-9 w-full text-center font-semibold text-[#646C68] hover:text-[#111815] cursor-pointer"
+                >
+                  Cancel Checkout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </MotionPage>
   );
 }

@@ -1,17 +1,29 @@
-# SM Sports — Platform Architecture & Operations Guide
+# Architecture Overview (Frontend Standalone)
 
-## 1. Monorepo Architecture
+```
+SM-sports/
+├── store/                  # Standalone Next.js 16 Customer Storefront (Port 3000)
+│   ├── public/images/      # Product, category, hero, and journal photography
+│   └── src/
+│       ├── app/            # App Router pages (Home, Shop, Product, Cart, Checkout, Orders, Account)
+│       ├── components/     # Storefront UI, Mega Menu, Hero Slider, Quick View, Lightbox, Cart Drawer
+│       ├── hooks/          # Cart React Query hook
+│       ├── lib/            # seed-catalog.ts + local-engine.ts + api/server-api clients
+│       ├── packages/       # Self-contained UI, shared money/types, Zod schemas
+│       └── store/          # Zustand persisted commerce session
+│
+└── admin/                  # Standalone Next.js 16 Admin Dashboard (Port 3001)
+    ├── public/images/      # Product thumbnails & banners
+    └── src/
+        ├── app/            # Analytics, Products, Categories/Brands, Inventory, Orders, Customers, Coupons, CMS, Reports, Settings
+        ├── components/     # Admin shell, navigation, toast/table feedback states
+        ├── lib/            # seed-catalog.ts + local-engine.ts + adminApi client
+        ├── packages/       # Self-contained UI, shared money/types, Zod schemas
+        └── store/          # Zustand persisted admin auth session
+```
 
-- `store`: Next.js 16 App Router (React 19, Tailwind CSS 4, Zustand, TanStack Query, React Hook Form + Zod, Axios, Razorpay Checkout).
-- `admin`: Independent Next.js 16 App Router Operations Console (RBAC, 2FA, Recharts Revenue & Profit Analytics, Monthly Product & GST Reports, Inventory/Suppliers/Orders/Refunds/CMS).
-- `api`: NestJS 11 + Fastify HTTP adapter (`rawBody: true`), Passport JWT + Refresh Token Rotation with family reuse detection, BullMQ workers, Meilisearch indexing, Redis caching, Razorpay SDK, PDFKit GST invoice generator, ExcelJS workbook exporter, Swagger (`/api/docs`).
-- `packages/database`: Prisma 7 + `@prisma/adapter-pg` PostgreSQL schema (41 models across Identity/RBAC, Catalog, Inventory/Suppliers/POs, Cart/Checkout/Orders/Payments/Webhooks/Refunds, Shipping/Returns, Reviews/Notifications/CMS/Support/Audit/Settings).
-- `packages/shared`, `packages/validation`, `packages/ui`, `packages/config`.
+## Key Design Characteristics
 
-## 2. Demo Seeded Credentials (Development Only)
-
-- Super Admin: `superadmin@smsports.in` / `Admin@12345`
-- Inventory Manager: `inventory@smsports.in` / `Admin@12345`
-- Order Manager: `orders@smsports.in` / `Admin@12345`
-- Customer (Mumbai): `arjun.mehta@example.com` / `Customer@12345`
-- Customer (Bengaluru): `priya.sharma@example.com` / `Customer@12345`
+- **Zero External Infrastructure**: No backend server, no PostgreSQL, no Prisma, no Redis, no Meilisearch, no Docker.
+- **Instant Vercel Readiness**: Setting Root Directory to `store` or `admin` in Vercel auto-detects Next.js 16 without monorepo or custom build flags.
+- **Full End-to-End Interactivity**: Product filtering/search, cart & coupon promo pricing (`PLAY15`, `WELCOME500`, `FREESHIP`), simulated Razorpay / COD checkout, instant GST PDF invoice generation, and interactive admin analytics/CRUD/CSV exports all run natively in browser state.

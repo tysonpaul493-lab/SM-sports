@@ -158,7 +158,7 @@ export default function AdminDashboardPage() {
   return (
     <AdminShell
       title="Executive Analytics"
-      subtitle="Live PostgreSQL revenue, order fulfillment, stock risk, and profit metrics"
+      subtitle="Live interactive revenue, order fulfillment, stock risk, and profit metrics"
       actions={
         <div className="flex flex-wrap gap-2">
           <motion.button
