@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'motion/react';
 import { MotionPage } from '@sm-sports/ui';
 import { loginSchema, type LoginInput } from '@sm-sports/validation';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
 function LoginForm() {
@@ -44,10 +44,7 @@ function LoginForm() {
       await queryClient.invalidateQueries({ queryKey: ['cart'] });
       router.push(nextPath);
     } catch (err: unknown) {
-      setError(
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? 'Invalid email or password',
-      );
+      setError(extractStoreErrorMessage(err, 'Invalid email or password'));
     }
   }
 

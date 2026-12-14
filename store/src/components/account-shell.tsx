@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Heart,
@@ -13,7 +14,7 @@ import {
   RotateCcw,
   User,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
@@ -37,8 +38,22 @@ export function AccountShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const user = useCommerceStore((s) => s.user);
   const clearSession = useCommerceStore((s) => s.clearSession);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-[#646C68]">
+        Loading account...
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -59,8 +74,10 @@ export function AccountShell({
   }
 
   async function handleLogout() {
-    await api.post('/auth/logout?portal=store').catch(() => {});
+    await queryClient.cancelQueries();
+    queryClient.clear();
     clearSession();
+    await api.post('/auth/logout?portal=store').catch(() => {});
     router.push('/');
   }
 

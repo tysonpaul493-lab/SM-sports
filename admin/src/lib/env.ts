@@ -1,7 +1,15 @@
 export function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (configured && configured.length > 0) {
-    const clean = configured.replace(/\/$/, '');
+    let clean = configured.replace(/\/+$/, '');
+    try {
+      const parsed = new URL(clean);
+      if (parsed.pathname === '' || parsed.pathname === '/') {
+        clean = `${clean}/api/v1`;
+      }
+    } catch {
+      // Keep as-is for non-standard URL inputs so validation below reports clearly
+    }
     const isStrictHostedProd =
       process.env.VERCEL_ENV === 'production' ||
       process.env.SM_STRICT_PROD_ENV === 'true' ||

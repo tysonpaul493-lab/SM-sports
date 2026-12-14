@@ -27,8 +27,11 @@ export async function refreshStorefrontSession(): Promise<string | null> {
         });
         return res.data.accessToken;
       })
-      .catch(() => {
-        useCommerceStore.getState().clearSession();
+      .catch((err: AxiosError) => {
+        const status = err.response?.status;
+        if (status === 401 || status === 403) {
+          useCommerceStore.getState().clearSession();
+        }
         return null;
       })
       .finally(() => {
@@ -36,6 +39,27 @@ export async function refreshStorefrontSession(): Promise<string | null> {
       });
   }
   return refreshPromise;
+}
+
+export function extractStoreErrorMessage(err: unknown, fallback: string): string {
+  const axiosErr = err as {
+    response?: { data?: { message?: string | string[] } };
+    message?: string;
+  };
+  const apiMessage = axiosErr?.response?.data?.message;
+  if (Array.isArray(apiMessage) && apiMessage.length > 0) {
+    return apiMessage.join(', ');
+  }
+  if (typeof apiMessage === 'string' && apiMessage.trim().length > 0) {
+    return apiMessage;
+  }
+  if (!axiosErr?.response && typeof axiosErr?.message === 'string' && axiosErr.message.trim().length > 0) {
+    if (axiosErr.message === 'Network Error') {
+      return 'Cannot reach the backend API server. Check NEXT_PUBLIC_API_URL and CORS settings.';
+    }
+    return axiosErr.message;
+  }
+  return fallback;
 }
 
 api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
@@ -57,6 +81,9 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   let token = state.accessToken;
   if (!token && state.user && !isAuthEndpoint) {
     token = await refreshStorefrontSession();
+    if (!token) {
+      return Promise.reject(new Error('Session could not be verified. Please sign in again.'));
+    }
   }
 
   if (token) {

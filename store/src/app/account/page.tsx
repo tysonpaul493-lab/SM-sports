@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AccountShell } from '@/components/account-shell';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 import { getOptionalAdminUrl } from '@/lib/env';
 
@@ -39,13 +39,18 @@ export default function AccountProfilePage() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    const { data } = await api.patch('/users/me', { firstName, lastName, phone: phone || undefined });
-    updateUser({
-      firstName: data.firstName,
-      lastName: data.lastName,
-      phone: data.phone,
-    });
-    setProfileMsg('Profile saved.');
+    setProfileMsg('');
+    try {
+      const { data } = await api.patch('/users/me', { firstName, lastName, phone: phone || undefined });
+      updateUser({
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+      });
+      setProfileMsg('Profile saved.');
+    } catch (err) {
+      setProfileMsg(extractStoreErrorMessage(err, 'Failed to save profile details.'));
+    }
   }
 
   async function resendVerification() {

@@ -94,7 +94,7 @@ test.describe('SM Sports All Pages, Storefront Login & Admin Operations', () => 
       '/account/wishlist',
       '/checkout',
     ]) {
-      const res = await page.goto(path);
+      const res = await page.goto(path, { waitUntil: 'networkidle' });
       expect(res?.status(), `Authenticated GET ${path}`).toBeLessThan(400);
       await expect(page.getByText(/Sign in to view|Sign In To Complete/i)).toHaveCount(0);
     }

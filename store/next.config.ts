@@ -1,13 +1,18 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL);
 const monorepoRoot = path.join(__dirname, '..');
 
 const nextConfig: NextConfig = {
-  outputFileTracingRoot: monorepoRoot,
-  turbopack: {
-    root: monorepoRoot,
-  },
+  ...(isVercel
+    ? {}
+    : {
+        outputFileTracingRoot: monorepoRoot,
+        turbopack: {
+          root: monorepoRoot,
+        },
+      }),
   transpilePackages: ['@sm-sports/ui', '@sm-sports/shared', '@sm-sports/validation'],
   images: {
     unoptimized: false,

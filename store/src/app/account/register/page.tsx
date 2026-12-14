@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'motion/react';
 import { MotionPage } from '@sm-sports/ui';
 import { registerSchema, type RegisterInput } from '@sm-sports/validation';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
 function RegisterForm() {
@@ -30,17 +30,18 @@ function RegisterForm() {
   async function onSubmit(values: RegisterInput) {
     setError('');
     try {
-      const { data } = await api.post('/auth/register', { ...values, guestSessionId });
+      const { data } = await api.post('/auth/register', {
+        ...values,
+        phone: values.phone?.trim() || undefined,
+        guestSessionId,
+      });
       setSession({
         user: data.user,
         accessToken: data.accessToken,
       });
       router.push(nextPath);
     } catch (err: unknown) {
-      setError(
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? 'Could not create account',
-      );
+      setError(extractStoreErrorMessage(err, 'Could not create account'));
     }
   }
 

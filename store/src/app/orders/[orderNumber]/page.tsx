@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatInr } from '@sm-sports/shared';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 
 interface OrderDetail {
   id: string;
@@ -101,10 +101,15 @@ export default function OrderTrackingPage() {
 
   async function handleCancelOrder() {
     if (!order) return;
-    await api.post(`/orders/my/${order.id}/cancel`, {
-      reason: 'Customer requested cancellation',
-    });
-    await loadOrder();
+    setError('');
+    try {
+      await api.post(`/orders/my/${order.id}/cancel`, {
+        reason: 'Customer requested cancellation',
+      });
+      await loadOrder();
+    } catch (err) {
+      setError(extractStoreErrorMessage(err, 'Unable to cancel this order.'));
+    }
   }
 
   if (error) {
