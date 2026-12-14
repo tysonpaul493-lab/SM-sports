@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AccountShell } from '@/components/account-shell';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 
 interface TicketItem {
   id: string;
@@ -18,6 +18,8 @@ export default function SupportPage() {
   const [subject, setSubject] = useState('');
   const [category, setCategory] = useState('Order & Delivery');
   const [message, setMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [feedback, setFeedback] = useState('');
 
   function load() {
     api.get<TicketItem[]>('/support/tickets/my').then((r) => setTickets(r.data)).catch(() => {});
@@ -29,10 +31,17 @@ export default function SupportPage() {
 
   async function submitTicket(e: React.FormEvent) {
     e.preventDefault();
-    await api.post('/support/tickets', { subject, category, message });
-    setSubject('');
-    setMessage('');
-    load();
+    setErrorMsg('');
+    setFeedback('');
+    try {
+      await api.post('/support/tickets', { subject, category, message });
+      setSubject('');
+      setMessage('');
+      setFeedback('Support ticket submitted.');
+      load();
+    } catch (err: unknown) {
+      setErrorMsg(extractStoreErrorMessage(err, 'Could not submit support ticket.'));
+    }
   }
 
   return (
@@ -66,6 +75,8 @@ export default function SupportPage() {
           placeholder="How can our gear specialists help?"
           className="w-full rounded-xl border border-[#D4D0C7] p-3 text-xs"
         />
+        {errorMsg ? <p className="text-xs text-red-600">{errorMsg}</p> : null}
+        {feedback ? <p className="text-xs font-semibold text-emerald-700">{feedback}</p> : null}
         <button type="submit" className="rounded-full bg-[#142E24] px-6 py-2.5 text-xs font-bold text-white cursor-pointer">
           Submit Ticket
         </button>

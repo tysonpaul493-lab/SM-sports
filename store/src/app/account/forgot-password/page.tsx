@@ -2,16 +2,22 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await api.post('/auth/forgot-password', { email });
-    setDone(true);
+    setErrorMsg('');
+    try {
+      await api.post('/auth/forgot-password', { email });
+      setDone(true);
+    } catch (err: unknown) {
+      setErrorMsg(extractStoreErrorMessage(err, 'Could not send reset link.'));
+    }
   }
 
   return (
@@ -39,6 +45,7 @@ export default function ForgotPasswordPage() {
               placeholder="Enter registered email"
               className="h-11 w-full rounded-xl border border-[#D4D0C7] px-3.5 text-sm"
             />
+            {errorMsg ? <p className="text-xs text-red-600">{errorMsg}</p> : null}
             <button
               type="submit"
               className="h-11 w-full rounded-full bg-[#142E24] text-sm font-bold text-white cursor-pointer"

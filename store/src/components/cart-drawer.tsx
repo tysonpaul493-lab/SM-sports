@@ -18,14 +18,19 @@ export function CartDrawer() {
     applyCoupon,
     removeCoupon,
     couponError,
+    cartError,
   } = useCart();
   const [couponInput, setCouponInput] = useState('');
 
   async function handleApplyCoupon(e: React.FormEvent) {
     e.preventDefault();
     if (!couponInput.trim()) return;
-    await applyCoupon(couponInput.trim());
-    setCouponInput('');
+    try {
+      await applyCoupon(couponInput.trim());
+      setCouponInput('');
+    } catch {
+      // Inline couponError is exposed from useCart
+    }
   }
 
   return (
@@ -123,7 +128,7 @@ export function CartDrawer() {
                           <motion.button
                             type="button"
                             whileTap={{ scale: 0.85 }}
-                            onClick={() => removeItem(item.id)}
+                            onClick={() => void removeItem(item.id).catch(() => undefined)}
                             className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -135,7 +140,10 @@ export function CartDrawer() {
                               type="button"
                               whileTap={{ scale: 0.8 }}
                               onClick={() =>
-                                updateItem({ itemId: item.id, quantity: item.quantity - 1 })
+                                void updateItem({
+                                  itemId: item.id,
+                                  quantity: item.quantity - 1,
+                                }).catch(() => undefined)
                               }
                               className="p-0.5 text-[#111815] cursor-pointer"
                             >
@@ -146,7 +154,10 @@ export function CartDrawer() {
                               type="button"
                               whileTap={{ scale: 0.8 }}
                               onClick={() =>
-                                updateItem({ itemId: item.id, quantity: item.quantity + 1 })
+                                void updateItem({
+                                  itemId: item.id,
+                                  quantity: item.quantity + 1,
+                                }).catch(() => undefined)
                               }
                               className="p-0.5 text-[#111815] cursor-pointer"
                             >
@@ -173,7 +184,7 @@ export function CartDrawer() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => removeCoupon()}
+                      onClick={() => void removeCoupon().catch(() => undefined)}
                       className="font-bold underline cursor-pointer"
                     >
                       Remove
@@ -197,8 +208,8 @@ export function CartDrawer() {
                     </motion.button>
                   </form>
                 )}
-                {couponError ? (
-                  <p className="mb-2 text-xs text-red-600">{couponError}</p>
+                {couponError || cartError ? (
+                  <p className="mb-2 text-xs text-red-600">{couponError ?? cartError}</p>
                 ) : null}
 
                 <div className="space-y-1.5 text-xs text-[#646C68]">

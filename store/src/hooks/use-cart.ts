@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
 export interface CartSummaryResponse {
@@ -109,6 +109,9 @@ export function useCart() {
     },
   });
 
+  const rawCartError =
+    addMutation.error ?? updateMutation.error ?? removeMutation.error ?? removeCouponMutation.error;
+
   return {
     cart: cartQuery.data,
     isLoading: cartQuery.isLoading,
@@ -118,9 +121,12 @@ export function useCart() {
     removeItem: removeMutation.mutateAsync,
     applyCoupon: applyCouponMutation.mutateAsync,
     removeCoupon: removeCouponMutation.mutateAsync,
-    couponError:
-      (applyCouponMutation.error as { response?: { data?: { message?: string } } } | null)
-        ?.response?.data?.message ?? null,
+    couponError: applyCouponMutation.error
+      ? extractStoreErrorMessage(applyCouponMutation.error, 'Could not apply promo code.')
+      : null,
+    cartError: rawCartError
+      ? extractStoreErrorMessage(rawCartError, 'Could not update your shopping bag.')
+      : null,
     refetch: cartQuery.refetch,
   };
 }

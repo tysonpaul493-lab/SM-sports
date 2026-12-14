@@ -29,8 +29,12 @@ export default function NotificationsPage() {
         <button
           type="button"
           onClick={async () => {
-            await api.patch('/notifications/my/read-all');
-            load();
+            try {
+              await api.patch('/notifications/my/read-all');
+              load();
+            } catch {
+              // Ignore transient notification read error
+            }
           }}
           className="rounded-full border border-[#D4D0C7] bg-white px-4 py-2 text-xs font-bold cursor-pointer"
         >

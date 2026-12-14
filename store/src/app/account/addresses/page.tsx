@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Pencil, Trash2 } from 'lucide-react';
 import { addressSchema, type AddressFormInput, type AddressInput } from '@sm-sports/validation';
 import { AccountShell } from '@/components/account-shell';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 
 interface AddressItem extends AddressInput {
   id: string;
@@ -16,6 +16,7 @@ export default function AddressesPage() {
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const {
     register,
@@ -40,28 +41,33 @@ export default function AddressesPage() {
 
   async function onSubmit(data: AddressInput) {
     setFeedback('');
-    if (editingId) {
-      await api.patch(`/users/me/addresses/${editingId}`, data);
-      setEditingId(null);
-      setFeedback('Address updated.');
-    } else {
-      await api.post('/users/me/addresses', data);
-      setFeedback('Address saved.');
+    setErrorMsg('');
+    try {
+      if (editingId) {
+        await api.patch(`/users/me/addresses/${editingId}`, data);
+        setEditingId(null);
+        setFeedback('Address updated.');
+      } else {
+        await api.post('/users/me/addresses', data);
+        setFeedback('Address saved.');
+      }
+      reset({
+        label: 'Home',
+        recipientName: '',
+        phone: '',
+        line1: '',
+        line2: '',
+        gstin: '',
+        city: '',
+        state: '',
+        postalCode: '',
+        country: 'India',
+        isDefault: false,
+      });
+      load();
+    } catch (err: unknown) {
+      setErrorMsg(extractStoreErrorMessage(err, 'Could not save address.'));
     }
-    reset({
-      label: 'Home',
-      recipientName: '',
-      phone: '',
-      line1: '',
-      line2: '',
-      gstin: '',
-      city: '',
-      state: '',
-      postalCode: '',
-      country: 'India',
-      isDefault: false,
-    });
-    load();
   }
 
   function startEdit(a: AddressItem) {
@@ -83,11 +89,16 @@ export default function AddressesPage() {
   }
 
   async function remove(id: string) {
-    await api.delete(`/users/me/addresses/${id}`);
-    if (editingId === id) {
-      setEditingId(null);
+    setErrorMsg('');
+    try {
+      await api.delete(`/users/me/addresses/${id}`);
+      if (editingId === id) {
+        setEditingId(null);
+      }
+      load();
+    } catch (err: unknown) {
+      setErrorMsg(extractStoreErrorMessage(err, 'Could not delete address.'));
     }
-    load();
   }
 
   return (
@@ -168,6 +179,9 @@ export default function AddressesPage() {
         </label>
         {Object.values(errors)[0] ? (
           <p className="sm:col-span-2 text-xs text-red-600">{Object.values(errors)[0]?.message}</p>
+        ) : null}
+        {errorMsg ? (
+          <p className="sm:col-span-2 text-xs text-red-600">{errorMsg}</p>
         ) : null}
         {feedback ? (
           <p className="sm:col-span-2 text-xs font-semibold text-emerald-700">{feedback}</p>

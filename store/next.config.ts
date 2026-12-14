@@ -1,10 +1,13 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { loadLocalPublicEnv } from '@sm-sports/config/load-local-public-env';
 
 const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL);
 const monorepoRoot = path.join(__dirname, '..');
+const localPublicEnv = loadLocalPublicEnv(monorepoRoot);
 
 const nextConfig: NextConfig = {
+  ...(Object.keys(localPublicEnv).length > 0 ? { env: localPublicEnv } : {}),
   ...(isVercel
     ? {}
     : {

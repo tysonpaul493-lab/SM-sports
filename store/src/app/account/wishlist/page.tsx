@@ -8,7 +8,7 @@ import { MotionItem, MotionStagger } from '@sm-sports/ui';
 import { formatInr } from '@sm-sports/shared';
 import { AccountShell } from '@/components/account-shell';
 import { useCart } from '@/hooks/use-cart';
-import { api } from '@/lib/api';
+import { api, extractStoreErrorMessage } from '@/lib/api';
 import { useCommerceStore } from '@/store/commerce.store';
 
 interface WishlistEntry {
@@ -27,6 +27,7 @@ interface WishlistEntry {
 
 export default function WishlistPage() {
   const [items, setItems] = useState<WishlistEntry[]>([]);
+  const [errorMsg, setErrorMsg] = useState('');
   const { addItem } = useCart();
   const setWishlistIds = useCommerceStore((s) => s.setWishlistIds);
 
@@ -46,6 +47,7 @@ export default function WishlistPage() {
 
   return (
     <AccountShell title="Saved Wishlist">
+      {errorMsg ? <p className="mb-3 text-xs text-red-600">{errorMsg}</p> : null}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-[#E2DFD7] bg-white p-8 text-center text-sm text-[#646C68]">
           Your wishlist is empty.
@@ -74,8 +76,14 @@ export default function WishlistPage() {
                   whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={async () => {
+                    setErrorMsg('');
                     const vid = w.variantId ?? w.product.variants[0]?.id;
-                    if (vid) await addItem({ variantId: vid, quantity: 1 });
+                    if (!vid) return;
+                    try {
+                      await addItem({ variantId: vid, quantity: 1 });
+                    } catch (err: unknown) {
+                      setErrorMsg(extractStoreErrorMessage(err, 'Could not move item to bag.'));
+                    }
                   }}
                   className="flex-1 rounded-full bg-[#142E24] py-2 text-xs font-bold text-white cursor-pointer"
                 >
@@ -86,8 +94,13 @@ export default function WishlistPage() {
                   whileTap={{ scale: 0.9 }}
                   type="button"
                   onClick={async () => {
-                    await api.delete(`/wishlist/${w.productId}`);
-                    load();
+                    setErrorMsg('');
+                    try {
+                      await api.delete(`/wishlist/${w.productId}`);
+                      load();
+                    } catch (err: unknown) {
+                      setErrorMsg(extractStoreErrorMessage(err, 'Could not remove wishlist item.'));
+                    }
                   }}
                   className="rounded-full border border-[#D4D0C7] p-2 text-[#646C68] hover:text-red-600 cursor-pointer"
                 >

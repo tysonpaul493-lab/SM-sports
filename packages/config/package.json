@@ -2,9 +2,21 @@
   "name": "@sm-sports/config",
   "version": "1.0.0",
   "private": true,
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.nextjs.json": "./tsconfig.nextjs.json",
+    "./tsconfig.nestjs.json": "./tsconfig.nestjs.json",
+    "./load-local-public-env": {
+      "types": "./load-local-public-env.d.ts",
+      "import": "./load-local-public-env.mjs",
+      "default": "./load-local-public-env.mjs"
+    }
+  },
   "files": [
     "tsconfig.base.json",
     "tsconfig.nextjs.json",
-    "tsconfig.nestjs.json"
+    "tsconfig.nestjs.json",
+    "load-local-public-env.mjs",
+    "load-local-public-env.d.ts"
   ]
 }

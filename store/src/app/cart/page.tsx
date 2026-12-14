@@ -16,6 +16,7 @@ export default function CartPage() {
     applyCoupon,
     removeCoupon,
     couponError,
+    cartError,
   } = useCart();
   const [code, setCode] = useState('');
 
@@ -68,7 +69,9 @@ export default function CartPage() {
                     whileTap={{ scale: 0.85 }}
                     type="button"
                     onClick={() =>
-                      updateItem({ itemId: item.id, quantity: item.quantity - 1 })
+                      void updateItem({ itemId: item.id, quantity: item.quantity - 1 }).catch(
+                        () => undefined,
+                      )
                     }
                     className="cursor-pointer"
                   >
@@ -81,7 +84,9 @@ export default function CartPage() {
                     whileTap={{ scale: 0.85 }}
                     type="button"
                     onClick={() =>
-                      updateItem({ itemId: item.id, quantity: item.quantity + 1 })
+                      void updateItem({ itemId: item.id, quantity: item.quantity + 1 }).catch(
+                        () => undefined,
+                      )
                     }
                     className="cursor-pointer"
                   >
@@ -97,7 +102,7 @@ export default function CartPage() {
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.88 }}
                   type="button"
-                  onClick={() => removeItem(item.id)}
+                  onClick={() => void removeItem(item.id).catch(() => undefined)}
                   className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -113,7 +118,7 @@ export default function CartPage() {
                 <span>Applied: {cart.coupon.code}</span>
                 <button
                   type="button"
-                  onClick={() => removeCoupon()}
+                  onClick={() => void removeCoupon().catch(() => undefined)}
                   className="font-bold underline cursor-pointer"
                 >
                   Remove
@@ -124,8 +129,12 @@ export default function CartPage() {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (!code.trim()) return;
-                  await applyCoupon(code.trim());
-                  setCode('');
+                  try {
+                    await applyCoupon(code.trim());
+                    setCode('');
+                  } catch {
+                    // Inline couponError is exposed from useCart
+                  }
                 }}
                 className="flex gap-2"
               >
@@ -145,7 +154,9 @@ export default function CartPage() {
                 </motion.button>
               </form>
             )}
-            {couponError ? <p className="text-xs text-red-600">{couponError}</p> : null}
+            {couponError || cartError ? (
+              <p className="text-xs text-red-600">{couponError ?? cartError}</p>
+            ) : null}
 
             <div className="space-y-2 border-t border-[#EFECE6] pt-4 text-xs text-[#646C68]">
               <div className="flex justify-between">
