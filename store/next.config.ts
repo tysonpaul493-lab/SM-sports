@@ -1,6 +1,13 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
+const monorepoRoot = path.join(__dirname, '..');
+
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: monorepoRoot,
+  turbopack: {
+    root: monorepoRoot,
+  },
   transpilePackages: ['@sm-sports/ui', '@sm-sports/shared', '@sm-sports/validation'],
   images: {
     unoptimized: false,

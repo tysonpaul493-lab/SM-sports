@@ -17,6 +17,7 @@ export async function serverFetch<T>(
         ? { cache: 'no-store' as const }
         : { next: { revalidate: options.revalidate ?? 30 } }),
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
