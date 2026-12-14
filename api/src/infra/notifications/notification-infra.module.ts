@@ -29,7 +29,9 @@ export class EmailDispatcherService {
   }
 
   async sendEmail(input: SendEmailInput): Promise<{ sent: boolean; reason?: string }> {
-    const from = process.env.EMAIL_FROM?.trim() || 'SM Sports <orders@smsports.in>';
+    const from =
+      (process.env.EMAIL_FROM ?? process.env.RESEND_FROM_EMAIL)?.trim() ||
+      'SM Sports <orders@smsports.in>';
     let sent = false;
     let failureReason: string | undefined;
 
