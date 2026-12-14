@@ -74,7 +74,7 @@ export default function ComparePage() {
                         <Trash2 className="h-4 w-4" />
                       </button>
                       <img
-                        src={item.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                        src={item.imageUrl || '/images/product-placeholder.svg'}
                         alt={item.name}
                         className="h-28 w-28 rounded-2xl bg-[#F4F2EC] object-cover"
                       />

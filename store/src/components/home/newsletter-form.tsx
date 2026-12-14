@@ -26,14 +26,14 @@ export function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 flex max-w-md flex-col gap-3 sm:flex-row">
+    <form onSubmit={handleSubmit} className="mt-6 flex max-w-md flex-wrap gap-3">
       <input
         type="email"
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Enter your email address"
-        className="h-12 flex-1 rounded-full border border-white/25 bg-white/10 px-5 text-sm text-white placeholder:text-white/60 focus:border-[#E85D2A] focus:outline-none"
+        className="h-12 min-w-[220px] flex-1 rounded-full border border-white/25 bg-white/10 px-5 text-sm text-white placeholder:text-white/60 focus:border-[#E85D2A] focus:outline-none"
       />
       <motion.button
         type="submit"
@@ -55,7 +55,7 @@ export function NewsletterForm() {
       </motion.button>
       {message ? (
         <p
-          className={`text-xs sm:hidden ${
+          className={`w-full text-xs ${
             status === 'error' ? 'text-red-300' : 'text-emerald-300'
           }`}
         >

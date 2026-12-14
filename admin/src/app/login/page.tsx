@@ -39,7 +39,6 @@ export default function AdminLoginPage() {
       setSession({
         user: data.user,
         accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
       });
       router.replace('/');
     } catch (err: unknown) {
@@ -84,7 +83,7 @@ export default function AdminLoginPage() {
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
           <div>
             <label className="text-xs font-bold uppercase text-[#454D49]">
               Staff Email
@@ -92,9 +91,10 @@ export default function AdminLoginPage() {
             <input
               type="email"
               required
+              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="superadmin@smsports.in"
+              placeholder="Enter staff email"
               className="mt-1 h-11 w-full rounded-xl border border-[#D4D0C7] px-3.5 text-sm"
             />
           </div>
@@ -106,9 +106,10 @@ export default function AdminLoginPage() {
             <input
               type="password"
               required
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Enter password"
               className="mt-1 h-11 w-full rounded-xl border border-[#D4D0C7] px-3.5 text-sm"
             />
           </div>
@@ -140,17 +141,6 @@ export default function AdminLoginPage() {
             <Lock className="h-4 w-4" />
             {loading ? 'Authenticating...' : needs2Fa ? 'Verify 2FA & Enter' : 'Sign In'}
           </motion.button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEmail('superadmin@smsports.in');
-              setPassword('Admin@12345');
-            }}
-            className="h-10 w-full rounded-full border border-[#D4D0C7] bg-[#F7F6F2] text-xs font-bold text-[#142E24] transition hover:bg-[#EFECE6] cursor-pointer"
-          >
-            Fill Demo Super Admin (superadmin@smsports.in)
-          </button>
         </form>
       </MotionPage>
     </div>

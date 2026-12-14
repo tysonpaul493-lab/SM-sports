@@ -1,0 +1,10 @@
+[build]
+builder = "NIXPACKS"
+buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @sm-sports/shared build && pnpm --filter @sm-sports/validation build && pnpm --filter @sm-sports/database build && pnpm --filter @sm-sports/api build"
+
+[deploy]
+startCommand = "pnpm --filter @sm-sports/database db:migrate && node api/dist/src/main.js"
+healthcheckPath = "/api/v1/health"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

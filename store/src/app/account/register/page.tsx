@@ -34,7 +34,6 @@ function RegisterForm() {
       setSession({
         user: data.user,
         accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
       });
       router.push(nextPath);
     } catch (err: unknown) {

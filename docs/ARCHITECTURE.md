@@ -1,29 +1,25 @@
-# Architecture Overview (Frontend Standalone)
+# Architecture Overview
 
 ```
 SM-sports/
-├── store/                  # Standalone Next.js 16 Customer Storefront (Port 3000)
-│   ├── public/images/      # Product, category, hero, and journal photography
-│   └── src/
-│       ├── app/            # App Router pages (Home, Shop, Product, Cart, Checkout, Orders, Account)
-│       ├── components/     # Storefront UI, Mega Menu, Hero Slider, Quick View, Lightbox, Cart Drawer
-│       ├── hooks/          # Cart React Query hook
-│       ├── lib/            # seed-catalog.ts + local-engine.ts + api/server-api clients
-│       ├── packages/       # Self-contained UI, shared money/types, Zod schemas
-│       └── store/          # Zustand persisted commerce session
-│
-└── admin/                  # Standalone Next.js 16 Admin Dashboard (Port 3001)
-    ├── public/images/      # Product thumbnails & banners
-    └── src/
-        ├── app/            # Analytics, Products, Categories/Brands, Inventory, Orders, Customers, Coupons, CMS, Reports, Settings
-        ├── components/     # Admin shell, navigation, toast/table feedback states
-        ├── lib/            # seed-catalog.ts + local-engine.ts + adminApi client
-        ├── packages/       # Self-contained UI, shared money/types, Zod schemas
-        └── store/          # Zustand persisted admin auth session
+├── api/                        # NestJS 11 + Fastify 5 API (/api/v1)
+│   ├── src/common/             # Env validation, AES-256-GCM crypto, RFC-6265 cookie helper, guards
+│   ├── src/infra/              # DrizzleService (pg.Pool), DatabaseSearchService (PG FTS), StorageService (Cloudinary), EmailDispatcherService (Resend)
+│   └── src/modules/            # 24 modular business domains (auth, products, cart, checkout, payments, orders, shipping, returns, inventory, suppliers, analytics, reports, cms/settings, roles, audit)
+├── store/                      # Next.js 16 Customer Storefront (:3000)
+├── admin/                      # Next.js 16 Admin Operations Console (:3001)
+├── packages/
+│   ├── database/               # Drizzle ORM schema (28 domain files), drizzle/ SQL migrations, seed & bootstrap scripts
+│   ├── shared/                 # Monetary paise/INR helpers, GST calculator, ORDER_STATUS_TRANSITIONS, RBAC constants
+│   ├── validation/             # Shared Zod schemas
+│   ├── ui/                     # Brand logo & Motion primitives
+│   └── config/                 # Shared TypeScript presets
+└── tests/e2e/                  # Playwright full-stack browser test suite
 ```
 
-## Key Design Characteristics
+## Key Architectural Guarantees
 
-- **Zero External Infrastructure**: No backend server, no PostgreSQL, no Prisma, no Redis, no Meilisearch, no Docker.
-- **Instant Vercel Readiness**: Setting Root Directory to `store` or `admin` in Vercel auto-detects Next.js 16 without monorepo or custom build flags.
-- **Full End-to-End Interactivity**: Product filtering/search, cart & coupon promo pricing (`PLAY15`, `WELCOME500`, `FREESHIP`), simulated Razorpay / COD checkout, instant GST PDF invoice generation, and interactive admin analytics/CRUD/CSV exports all run natively in browser state.
+- **Single Source of Truth**: Both `store/` and `admin/` consume the exact same `/api/v1` backend and PostgreSQL database via Drizzle ORM.
+- **Transactional Integrity**: Checkout stock reservations, order item creation, coupon usage tracking, payment capture/refunds, stock adjustments, and PO receiving execute inside PostgreSQL transactions with row locks (`FOR UPDATE`).
+- **Cookie + Token Auth**: Refresh tokens are issued in HTTP-only cookies with Origin verification on refresh/logout and access tokens held solely in client memory.
+- **Zero Non-Essential Infrastructure**: Full-text search uses PostgreSQL GIN `tsvector` indexes; image uploads stream directly to Cloudinary with server-signed policies and MIME/magic-byte inspection.

@@ -10,14 +10,13 @@ const ADMIN_PORTAL_URL = getOptionalAdminUrl();
 
 export default function AccountProfilePage() {
   const user = useCommerceStore((s) => s.user);
-  const setSession = useCommerceStore((s) => s.setSession);
-  const accessToken = useCommerceStore((s) => s.accessToken);
-  const refreshToken = useCommerceStore((s) => s.refreshToken);
+  const updateUser = useCommerceStore((s) => s.updateUser);
 
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
   const [lastName, setLastName] = useState(user?.lastName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [profileMsg, setProfileMsg] = useState('');
+  const [verifyMsg, setVerifyMsg] = useState('');
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -29,20 +28,34 @@ export default function AccountProfilePage() {
       setFirstName(res.data.firstName);
       setLastName(res.data.lastName);
       setPhone(res.data.phone ?? '');
+      updateUser({
+        firstName: res.data.firstName,
+        lastName: res.data.lastName,
+        phone: res.data.phone,
+        isEmailVerified: Boolean(res.data.isEmailVerified),
+      });
     }).catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, updateUser]);
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     const { data } = await api.patch('/users/me', { firstName, lastName, phone: phone || undefined });
-    if (user && accessToken && refreshToken) {
-      setSession({
-        user: { ...user, firstName: data.firstName, lastName: data.lastName, phone: data.phone },
-        accessToken,
-        refreshToken,
-      });
-    }
+    updateUser({
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+    });
     setProfileMsg('Profile saved.');
+  }
+
+  async function resendVerification() {
+    setVerifyMsg('');
+    try {
+      await api.post('/auth/resend-verification');
+      setVerifyMsg('Verification email sent. Check your inbox.');
+    } catch {
+      setVerifyMsg('Could not send verification email right now.');
+    }
   }
 
   async function changePassword(e: React.FormEvent) {
@@ -60,6 +73,25 @@ export default function AccountProfilePage() {
 
   return (
     <AccountShell title="Profile & Security">
+      {user && !user.isEmailVerified ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs text-amber-950">
+          <div>
+            <p className="font-bold">Verify your email address ({user.email})</p>
+            <p className="text-amber-800">
+              Verified emails ensure reliable delivery and refund notifications.
+            </p>
+            {verifyMsg ? <p className="mt-1 font-semibold text-[#142E24]">{verifyMsg}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={resendVerification}
+            className="rounded-full bg-[#142E24] px-4 py-2 font-bold text-white hover:bg-[#D95D39] cursor-pointer"
+          >
+            Resend Verification Email
+          </button>
+        </div>
+      ) : null}
+
       <div className="grid gap-6 md:grid-cols-2">
         <form
           onSubmit={saveProfile}

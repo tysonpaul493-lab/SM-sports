@@ -1,17 +1,37 @@
 {
-  "name": "sm-sports",
+  "name": "sports-commerce",
   "version": "2.0.0",
   "private": true,
-  "description": "SM Sports standalone customer storefront and admin dashboard (Next.js 16)",
+  "description": "SM Sports — Production sports ecommerce monorepo (Next.js 16 Storefront & Admin, NestJS 11 Fastify API, Drizzle ORM, PostgreSQL)",
+  "packageManager": "pnpm@9.15.4",
   "engines": {
-    "node": "22.x"
+    "node": "22.x",
+    "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev:store": "pnpm --dir store dev",
-    "dev:admin": "pnpm --dir admin dev",
-    "build:store": "pnpm --dir store install --frozen-lockfile && pnpm --dir store build",
-    "build:admin": "pnpm --dir admin install --frozen-lockfile && pnpm --dir admin build",
-    "build": "node -e \"if(process.env.VERCEL){console.error('\\n[VERCEL CONFIG ERROR] Root Directory is not set. Set Root Directory to \\\"store\\\" (Storefront) or \\\"admin\\\" (Admin) in Vercel Project Settings.\\n');process.exit(1)}\" && pnpm --dir store build && pnpm --dir admin build",
-    "typecheck": "pnpm --dir store typecheck && pnpm --dir admin typecheck"
+    "dev": "turbo run dev",
+    "dev:store": "pnpm --filter @sm-sports/storefront dev",
+    "dev:admin": "pnpm --filter @sm-sports/admin dev",
+    "dev:api": "pnpm --filter @sm-sports/api dev",
+    "build": "node -e \"if(process.env.VERCEL){console.error('\\n[VERCEL CONFIG ERROR] Root Directory is not set. Set Root Directory to \\\"store\\\" (Storefront) or \\\"admin\\\" (Admin) in Vercel Project Settings.\\n');process.exit(1)}\" && turbo run build",
+    "build:api": "pnpm --filter @sm-sports/api build",
+    "build:store": "pnpm --filter @sm-sports/storefront build",
+    "build:admin": "pnpm --filter @sm-sports/admin build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @sm-sports/e2e test",
+    "db:generate": "pnpm --filter @sm-sports/database db:generate",
+    "db:migrate": "pnpm --filter @sm-sports/database db:migrate",
+    "db:deploy": "pnpm --filter @sm-sports/database db:deploy",
+    "db:verify": "pnpm --filter @sm-sports/database db:verify",
+    "db:seed": "pnpm --filter @sm-sports/database db:seed",
+    "bootstrap:admin": "pnpm --filter @sm-sports/database bootstrap:admin"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.11.14",
+    "typescript": "^5.8.3"
   }
 }

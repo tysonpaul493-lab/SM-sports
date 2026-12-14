@@ -9,6 +9,7 @@ import { formatInr } from '@sm-sports/shared';
 import { AccountShell } from '@/components/account-shell';
 import { useCart } from '@/hooks/use-cart';
 import { api } from '@/lib/api';
+import { useCommerceStore } from '@/store/commerce.store';
 
 interface WishlistEntry {
   id: string;
@@ -27,9 +28,16 @@ interface WishlistEntry {
 export default function WishlistPage() {
   const [items, setItems] = useState<WishlistEntry[]>([]);
   const { addItem } = useCart();
+  const setWishlistIds = useCommerceStore((s) => s.setWishlistIds);
 
   function load() {
-    api.get<WishlistEntry[]>('/wishlist').then((res) => setItems(res.data)).catch(() => {});
+    api
+      .get<WishlistEntry[]>('/wishlist')
+      .then((res) => {
+        setItems(res.data);
+        setWishlistIds(res.data.map((i) => i.productId));
+      })
+      .catch(() => {});
   }
 
   useEffect(() => {
@@ -47,7 +55,7 @@ export default function WishlistPage() {
           {items.map((w) => (
             <MotionItem key={w.id} className="rounded-2xl border border-[#E2DFD7] bg-white p-4">
               <img
-                src={w.product.images[0]?.url ?? '/images/campus-cr-guide-1.webp'}
+                src={w.product.images[0]?.url || '/images/product-placeholder.svg'}
                 alt={w.product.name}
                 className="aspect-square w-full rounded-xl bg-[#F4F2EC] object-cover"
               />

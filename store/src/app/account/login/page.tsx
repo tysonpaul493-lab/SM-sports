@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -13,6 +14,7 @@ import { useCommerceStore } from '@/store/commerce.store';
 
 function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const sp = useSearchParams();
   const nextPath = sp.get('next') ?? '/account';
   const setSession = useCommerceStore((s) => s.setSession);
@@ -22,10 +24,10 @@ function LoginForm() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
   });
 
   async function onSubmit(values: LoginInput) {
@@ -38,8 +40,8 @@ function LoginForm() {
       setSession({
         user: data.user,
         accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
       });
+      await queryClient.invalidateQueries({ queryKey: ['cart'] });
       router.push(nextPath);
     } catch (err: unknown) {
       setError(
@@ -65,13 +67,14 @@ function LoginForm() {
           </p>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="mt-6 space-y-4">
           <div>
             <label className="text-xs font-bold uppercase text-[#454D49]">Email</label>
             <input
               type="email"
+              autoComplete="off"
               {...register('email')}
-              placeholder="you@example.com"
+              placeholder="Enter your email"
               className="mt-1 h-11 w-full rounded-xl border border-[#D4D0C7] px-3.5 text-sm"
             />
             {errors.email ? (
@@ -91,8 +94,9 @@ function LoginForm() {
             </div>
             <input
               type="password"
+              autoComplete="new-password"
               {...register('password')}
-              placeholder="••••••••"
+              placeholder="Enter password"
               className="mt-1 h-11 w-full rounded-xl border border-[#D4D0C7] px-3.5 text-sm"
             />
             {errors.password ? (
@@ -109,17 +113,6 @@ function LoginForm() {
           >
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </motion.button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setValue('email', 'arjun.mehta@example.com');
-              setValue('password', 'Customer@12345');
-            }}
-            className="h-10 w-full rounded-full border border-[#D4D0C7] bg-[#F7F6F2] text-xs font-bold text-[#142E24] transition hover:bg-[#EFECE6] cursor-pointer"
-          >
-            Fill Demo Customer (arjun.mehta@example.com)
-          </button>
         </form>
 
         <p className="mt-6 text-center text-xs text-[#646C68]">

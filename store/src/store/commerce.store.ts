@@ -1,107 +1,124 @@
 'use client';
 
+import type { AuthUserSummary } from '@sm-sports/shared';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AuthUserSummary } from '@sm-sports/shared';
 
-export interface CompareProductSnapshot {
+export interface CompareItem {
   id: string;
   slug: string;
   name: string;
   brandName: string;
-  categoryName: string;
+  categoryName?: string;
   pricePaise: number;
   mrpPaise: number;
+  imageUrl?: string | null;
   ratingAvg: number;
-  imageUrl: string | null;
-  specifications: Record<string, string>;
+  specifications?: Record<string, string> | null;
   warrantyInfo?: string | null;
 }
 
-export interface RecentlyViewedItem {
+export interface RecentItem {
   id: string;
   slug: string;
   name: string;
+  brandName?: string;
   pricePaise: number;
-  mrpPaise: number;
-  brandName: string;
-  imageUrl: string | null;
+  mrpPaise?: number;
+  imageUrl?: string | null;
 }
 
 interface CommerceState {
-  accessToken: string | null;
-  refreshToken: string | null;
   user: AuthUserSummary | null;
+  accessToken: string | null;
   guestSessionId: string;
-  isCartOpen: boolean;
-  compareList: CompareProductSnapshot[];
+  compareList: CompareItem[];
+  recentlyViewed: RecentItem[];
   wishlistIds: string[];
-  recentlyViewed: RecentlyViewedItem[];
+  isCartOpen: boolean;
   setSession: (payload: {
     user: AuthUserSummary;
-    accessToken: string;
-    refreshToken: string;
+    accessToken?: string | null;
   }) => void;
+  setAccessToken: (accessToken: string | null) => void;
+  updateUser: (partial: Partial<AuthUserSummary>) => void;
   clearSession: () => void;
   setCartOpen: (open: boolean) => void;
-  toggleCompare: (item: CompareProductSnapshot) => void;
   setWishlistIds: (ids: string[]) => void;
   toggleWishlistId: (id: string) => void;
+  toggleCompare: (item: CompareItem) => { added: boolean; message?: string };
   removeCompare: (id: string) => void;
   clearCompare: () => void;
-  addRecentlyViewed: (item: RecentlyViewedItem) => void;
+  addRecentlyViewed: (item: RecentItem) => void;
 }
 
-function generateSessionId() {
-  return `guest_${Math.random().toString(36).slice(2)}_${Date.now().toString(36)}`;
+function generateGuestId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return `guest_${crypto.randomUUID()}`;
+  }
+  return `guest_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export const useCommerceStore = create<CommerceState>()(
   persist(
     (set, get) => ({
-      accessToken: null,
-      refreshToken: null,
       user: null,
-      guestSessionId: generateSessionId(),
-      isCartOpen: false,
+      accessToken: null,
+      guestSessionId: generateGuestId(),
       compareList: [],
-      wishlistIds: [],
       recentlyViewed: [],
-      setSession: ({ user, accessToken, refreshToken }) =>
-        set({ user, accessToken, refreshToken }),
-      clearSession: () => set({ user: null, accessToken: null, refreshToken: null, wishlistIds: [] }),
-      setCartOpen: (open) => set({ isCartOpen: open }),
-      setWishlistIds: (ids) => set({ wishlistIds: ids }),
-      toggleWishlistId: (id) => {
-        const list = get().wishlistIds;
-        set({
-          wishlistIds: list.includes(id)
-            ? list.filter((x) => x !== id)
-            : [...list, id],
-        });
-      },
+      wishlistIds: [],
+      isCartOpen: false,
+
+      setSession: ({ user, accessToken }) =>
+        set((state) => ({
+          user,
+          accessToken: accessToken !== undefined ? accessToken : state.accessToken,
+        })),
+      setAccessToken: (accessToken) => set({ accessToken }),
+      updateUser: (partial) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, ...partial } : null,
+        })),
+      clearSession: () => set({ user: null, accessToken: null, wishlistIds: [] }),
+      setCartOpen: (isCartOpen) => set({ isCartOpen }),
+      setWishlistIds: (wishlistIds) => set({ wishlistIds }),
+      toggleWishlistId: (id) =>
+        set((state) => ({
+          wishlistIds: state.wishlistIds.includes(id)
+            ? state.wishlistIds.filter((i) => i !== id)
+            : [...state.wishlistIds, id],
+        })),
+
       toggleCompare: (item) => {
         const list = get().compareList;
-        const exists = list.some((p) => p.id === item.id);
+        const exists = list.some((i) => i.id === item.id);
         if (exists) {
-          set({ compareList: list.filter((p) => p.id !== item.id) });
-        } else {
-          set({ compareList: [...list.slice(-3), item] });
+          set({ compareList: list.filter((i) => i.id !== item.id) });
+          return { added: false, message: 'Removed from compare' };
         }
+        if (list.length >= 4) {
+          return { added: false, message: 'You can compare up to 4 products at once' };
+        }
+        set({ compareList: [...list, item] });
+        return { added: true, message: 'Added to compare' };
       },
+
       removeCompare: (id) =>
-        set({ compareList: get().compareList.filter((p) => p.id !== id) }),
+        set((state) => ({
+          compareList: state.compareList.filter((i) => i.id !== id),
+        })),
       clearCompare: () => set({ compareList: [] }),
-      addRecentlyViewed: (item) => {
-        const filtered = get().recentlyViewed.filter((p) => p.id !== item.id);
-        set({ recentlyViewed: [item, ...filtered].slice(0, 8) });
-      },
+
+      addRecentlyViewed: (item) =>
+        set((state) => {
+          const filtered = state.recentlyViewed.filter((i) => i.id !== item.id);
+          return { recentlyViewed: [item, ...filtered].slice(0, 8) };
+        }),
     }),
     {
       name: 'sm-sports-storefront',
       partialize: (state) => ({
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
         user: state.user,
         guestSessionId: state.guestSessionId,
         compareList: state.compareList,

@@ -88,6 +88,14 @@ export default async function HomePage() {
     (b) => b.placement === 'CAMPAIGN_TOP',
   );
 
+  const marqueeItems = [
+    ...(brands ?? []).slice(0, 6).map((b) => b.name.toUpperCase()),
+    ...(coupons ?? []).slice(0, 2).map((c) => `CODE ${c.code} · ${c.title.toUpperCase()}`),
+    'GST INVOICE ON EVERY ORDER',
+  ];
+  const repeatedMarquee =
+    marqueeItems.length > 0 ? [...marqueeItems, ...marqueeItems] : ['SM SPORTS PERFORMANCE GEAR', 'GST INVOICE ON EVERY ORDER'];
+
   return (
     <MotionPage className="space-y-16 pb-20">
       {/* 1. Hero Slider */}
@@ -96,24 +104,7 @@ export default async function HomePage() {
       {/* Live Kinetic Indian Brands Marquee Ticker */}
       <div className="overflow-hidden border-y border-[#E2DFD7] bg-[#142E24] py-3 text-white">
         <div className="animate-marquee flex items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.22em]">
-          {[
-            'SG CRICKET MEERUT',
-            'SS TON WILLOW',
-            'NIVIA SPORTS JALANDHAR',
-            'CAMPUS RUNNING INDIA',
-            'BOLDFIT STUDIO GEAR',
-            'FIREFOX 29T BIKES',
-            'PLAY15 EXTRA 15% OFF',
-            'GST INVOICE ON EVERY ORDER',
-            'SG CRICKET MEERUT',
-            'SS TON WILLOW',
-            'NIVIA SPORTS JALANDHAR',
-            'CAMPUS RUNNING INDIA',
-            'BOLDFIT STUDIO GEAR',
-            'FIREFOX 29T BIKES',
-            'PLAY15 EXTRA 15% OFF',
-            'GST INVOICE ON EVERY ORDER',
-          ].map((item, idx) => (
+          {repeatedMarquee.map((item, idx) => (
             <span key={`${item}-${idx}`} className="flex items-center gap-3">
               <span className="h-2 w-2 rounded-full bg-[#D95D39]" />
               <span className={idx % 2 === 0 ? 'text-[#E6D5B8]' : 'text-white/90'}>
@@ -174,7 +165,7 @@ export default async function HomePage() {
                 className="group flex items-center gap-3 rounded-2xl border border-[#E2DFD7] bg-white p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#142E24] hover:shadow-md active:scale-[0.98]"
               >
                 <img
-                  src={cat.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                  src={cat.imageUrl || '/images/product-placeholder.svg'}
                   alt={cat.name}
                   className="h-12 w-12 shrink-0 rounded-xl bg-[#F4F2EC] object-cover transition-transform duration-300 group-hover:scale-105"
                 />
@@ -431,7 +422,7 @@ export default async function HomePage() {
               >
                 <div className="aspect-video overflow-hidden bg-[#EFECE6]">
                   <img
-                    src={a.coverImage}
+                    src={a.coverImage || '/images/product-placeholder.svg'}
                     alt={a.title}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
@@ -462,18 +453,22 @@ export default async function HomePage() {
               First Access To Limited Willow &amp; Carbon Drops
             </h2>
             <p className="mt-2 text-sm text-[#C7CBC8]">
-              Join 18,000+ athletes receiving training briefs, restock alerts, and seasonal member codes.
+              Receive verified restock alerts, training briefs, and seasonal equipment updates directly from SM Sports.
             </p>
             <NewsletterForm />
           </div>
           <div className="mt-8 grid grid-cols-2 gap-4 text-center lg:mt-0">
             <div className="rounded-2xl border border-white/15 bg-white/5 px-6 py-4">
-              <p className="font-mono text-2xl font-extrabold text-[#FF9F7A]">15+</p>
+              <p className="font-mono text-2xl font-extrabold text-[#FF9F7A]">
+                {categories?.length ?? 0}
+              </p>
               <p className="mt-1 text-xs text-[#C7CBC8]">Sports Disciplines</p>
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/5 px-6 py-4">
-              <p className="font-mono text-2xl font-extrabold text-[#FF9F7A]">48h</p>
-              <p className="mt-1 text-xs text-[#C7CBC8]">Metro Delivery</p>
+              <p className="font-mono text-2xl font-extrabold text-[#FF9F7A]">
+                {brands?.length ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-[#C7CBC8]">Authorized Brands</p>
             </div>
           </div>
         </div>

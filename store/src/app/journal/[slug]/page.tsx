@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverFetch } from '@/lib/server-api';
 
+export const dynamic = 'force-dynamic';
+
 interface ArticleDetail {
   id: string;
   title: string;
@@ -39,7 +41,7 @@ export default async function ArticlePage(props: {
         By {article.authorName} · {new Date(article.publishedAt).toLocaleDateString('en-IN')}
       </p>
       <img
-        src={article.coverImage}
+        src={article.coverImage || '/images/product-placeholder.svg'}
         alt={article.title}
         className="mt-8 aspect-video w-full rounded-3xl object-cover"
       />

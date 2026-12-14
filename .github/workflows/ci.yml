@@ -7,36 +7,60 @@ on:
     branches: [main]
 
 jobs:
-  storefront:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: store
+  build-and-test:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-          cache-dependency-path: store/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm build
 
-  admin:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: admin
-    steps:
-      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'pnpm'
-          cache-dependency-path: admin/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm build
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install native PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres psql -c "CREATE DATABASE sm_sports;"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared workspace packages
+        run: pnpm --filter @sm-sports/shared build && pnpm --filter @sm-sports/validation build && pnpm --filter @sm-sports/database build
+
+      - name: Typecheck & lint all packages
+        run: pnpm typecheck && pnpm lint
+
+      - name: Run Drizzle migrations, seed & schema verification
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sm_sports
+        run: |
+          pnpm --filter @sm-sports/database db:migrate
+          pnpm --filter @sm-sports/database db:seed
+          pnpm --filter @sm-sports/database db:verify
+
+      - name: Build & test NestJS API
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sm_sports
+          JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters
+          JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters
+          ENCRYPTION_KEY: ci-encryption-key-minimum-32-chars
+        run: |
+          pnpm --filter @sm-sports/api build
+          pnpm --filter @sm-sports/api test
+
+      - name: Build Next.js Storefront & Admin
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.com/api/v1
+          NEXT_PUBLIC_STOREFRONT_URL: https://store.example.com
+          NEXT_PUBLIC_ADMIN_URL: https://admin.example.com
+        run: |
+          pnpm --filter @sm-sports/storefront build
+          pnpm --filter @sm-sports/admin build

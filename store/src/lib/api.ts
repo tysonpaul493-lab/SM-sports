@@ -1,36 +1,92 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { localClientRequest } from './local-engine';
+'use client';
 
-export interface RequestOptions {
-  headers?: Record<string, string>;
-  responseType?: 'json' | 'blob';
-  params?: Record<string, unknown>;
+import type { AuthUserSummary } from '@sm-sports/shared';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { useCommerceStore } from '@/store/commerce.store';
+import { getApiBaseUrl } from './env';
+
+export const api = axios.create({
+  withCredentials: true,
+  timeout: 20_000,
+});
+
+let refreshPromise: Promise<string | null> | null = null;
+
+export async function refreshStorefrontSession(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post<{ user: AuthUserSummary; accessToken: string }>(
+        `${getApiBaseUrl()}/auth/refresh?portal=store`,
+        {},
+        { withCredentials: true, timeout: 15_000 },
+      )
+      .then((res) => {
+        useCommerceStore.getState().setSession({
+          user: res.data.user,
+          accessToken: res.data.accessToken,
+        });
+        return res.data.accessToken;
+      })
+      .catch(() => {
+        useCommerceStore.getState().clearSession();
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
 }
 
-function appendParams(url: string, params?: Record<string, unknown>): string {
-  if (!params) return url;
-  const sp = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') {
-      sp.set(k, String(v));
+api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  if (!config.baseURL) {
+    config.baseURL = getApiBaseUrl();
+  }
+  const state = useCommerceStore.getState();
+  config.headers = config.headers ?? {};
+
+  if (state.guestSessionId) {
+    config.headers['x-cart-session'] = state.guestSessionId;
+  }
+
+  const isAuthEndpoint =
+    config.url?.includes('/auth/login') ||
+    config.url?.includes('/auth/register') ||
+    config.url?.includes('/auth/refresh');
+
+  let token = state.accessToken;
+  if (!token && state.user && !isAuthEndpoint) {
+    token = await refreshStorefrontSession();
+  }
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined;
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/auth/login') &&
+      !originalRequest.url?.includes('/auth/refresh')
+    ) {
+      originalRequest._retry = true;
+      const newToken = await refreshStorefrontSession();
+      if (newToken) {
+        originalRequest.headers = originalRequest.headers ?? {};
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return api(originalRequest);
+      }
     }
-  });
-  const qs = sp.toString();
-  if (!qs) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}${qs}`;
-}
-
-export const api = {
-  get<T = any>(url: string, options?: RequestOptions): Promise<{ data: T }> {
-    return localClientRequest<T>('GET', appendParams(url, options?.params));
+    return Promise.reject(error);
   },
-  post<T = any>(url: string, data?: any, options?: RequestOptions): Promise<{ data: T }> {
-    return localClientRequest<T>('POST', appendParams(url, options?.params), data);
-  },
-  patch<T = any>(url: string, data?: any, options?: RequestOptions): Promise<{ data: T }> {
-    return localClientRequest<T>('PATCH', appendParams(url, options?.params), data);
-  },
-  delete<T = any>(url: string, options?: RequestOptions): Promise<{ data: T }> {
-    return localClientRequest<T>('DELETE', appendParams(url, options?.params));
-  },
-};
+);

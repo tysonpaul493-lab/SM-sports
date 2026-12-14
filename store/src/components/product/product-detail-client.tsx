@@ -85,6 +85,8 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
   const compareList = useCommerceStore((s) => s.compareList);
   const addRecentlyViewed = useCommerceStore((s) => s.addRecentlyViewed);
   const recentlyViewed = useCommerceStore((s) => s.recentlyViewed);
+  const wishlistIds = useCommerceStore((s) => s.wishlistIds);
+  const toggleWishlistId = useCommerceStore((s) => s.toggleWishlistId);
 
   const [imgIdx, setImgIdx] = useState(0);
   const [zoomPos, setZoomPos] = useState<{ x: number; y: number } | null>(null);
@@ -103,7 +105,7 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
   } | null>(null);
   const [estimateError, setEstimateError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [wishlisted, setWishlisted] = useState(false);
+  const wishlisted = wishlistIds.includes(product.id);
 
   // Review state
   const [reviews, setReviews] = useState(product.reviews);
@@ -129,7 +131,7 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
   const images =
     product.images.length > 0
       ? product.images
-      : [{ id: 'fallback', url: '/images/campus-cr-guide-1.webp', altText: product.name }];
+      : [{ id: 'fallback', url: '/images/product-placeholder.svg', altText: product.name }];
   const currentImg = images[imgIdx] ?? images[0]!;
 
   const pricePaise = activeVariant?.pricePaise ?? product.pricePaise;
@@ -420,17 +422,26 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
             <div className="grid gap-2.5 sm:grid-cols-2">
               {product.variants.map((v) => {
                 const selected = v.id === activeVariant?.id;
+                const outOfStock = v.availableStock <= 0;
                 return (
                   <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
+                    whileHover={outOfStock ? undefined : { scale: 1.02 }}
+                    whileTap={outOfStock ? undefined : { scale: 0.97 }}
                     key={v.id}
                     type="button"
-                    onClick={() => setSelectedVariantId(v.id)}
-                    className={`flex items-center justify-between rounded-xl border-2 px-3.5 py-2.5 text-left transition cursor-pointer ${
-                      selected
-                        ? 'border-[#142E24] bg-[#142E24] text-white'
-                        : 'border-[#E2DFD7] bg-white text-[#111815] hover:border-[#142E24]/50'
+                    disabled={outOfStock}
+                    onClick={() => {
+                      if (!outOfStock) {
+                        setSelectedVariantId(v.id);
+                        setQty(1);
+                      }
+                    }}
+                    className={`flex items-center justify-between rounded-xl border-2 px-3.5 py-2.5 text-left transition ${
+                      outOfStock
+                        ? 'cursor-not-allowed border-[#E2DFD7] bg-[#F7F6F2] text-[#8A918D] opacity-60'
+                        : selected
+                          ? 'cursor-pointer border-[#142E24] bg-[#142E24] text-white'
+                          : 'cursor-pointer border-[#E2DFD7] bg-white text-[#111815] hover:border-[#142E24]/50'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -441,15 +452,19 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                         />
                       ) : null}
                       <div>
-                        <p className="text-xs font-bold">{v.title}</p>
+                        <p className={`text-xs font-bold ${outOfStock ? 'line-through' : ''}`}>
+                          {v.title}
+                        </p>
                         <p
                           className={`text-[10px] ${
-                            selected ? 'text-white/75' : 'text-[#646C68]'
+                            outOfStock
+                              ? 'font-semibold text-red-600'
+                              : selected
+                                ? 'text-white/75'
+                                : 'text-[#646C68]'
                           }`}
                         >
-                          {v.availableStock > 0
-                            ? `${v.availableStock} in stock`
-                            : 'Out of stock'}
+                          {outOfStock ? 'Out of stock' : `${v.availableStock} in stock`}
                         </p>
                       </div>
                     </div>
@@ -518,11 +533,16 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                   router.push('/account/login');
                   return;
                 }
-                await api.post('/wishlist', {
-                  productId: product.id,
-                  variantId: activeVariant?.id,
-                });
-                setWishlisted(true);
+                if (wishlisted) {
+                  await api.delete(`/wishlist/${product.id}`);
+                  toggleWishlistId(product.id);
+                } else {
+                  await api.post('/wishlist', {
+                    productId: product.id,
+                    variantId: activeVariant?.id,
+                  });
+                  toggleWishlistId(product.id);
+                }
               }}
               className="inline-flex items-center gap-2 rounded-full border border-[#D4D0C7] bg-white px-4 py-2 text-xs font-bold text-[#111815] cursor-pointer"
             >
@@ -737,7 +757,7 @@ export function ProductDetailClient({ product }: { product: ProductDetailData })
                 className="flex items-center gap-3 rounded-2xl border border-[#E2DFD7] bg-white p-3 hover:border-[#142E24]"
               >
                 <img
-                  src={rv.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                  src={rv.imageUrl || '/images/product-placeholder.svg'}
                   alt={rv.name}
                   className="h-14 w-14 rounded-xl bg-[#F4F2EC] object-cover"
                 />

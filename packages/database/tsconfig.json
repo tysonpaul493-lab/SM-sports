@@ -1,0 +1,12 @@
+{
+  "extends": "@sm-sports/config/tsconfig.nestjs.json",
+  "compilerOptions": {
+    "incremental": false,
+    "declaration": true,
+    "declarationMap": true,
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "allowJs": false
+  },
+  "include": ["src/**/*.ts"]
+}

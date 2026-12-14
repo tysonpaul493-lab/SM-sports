@@ -1,36 +1,89 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { localAdminRequest } from './local-engine';
+'use client';
 
-export interface AdminRequestOptions {
-  headers?: Record<string, string>;
-  responseType?: 'json' | 'blob';
-  params?: Record<string, unknown>;
+import type { AuthUserSummary } from '@sm-sports/shared';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { useAdminAuthStore } from '@/store/admin-auth.store';
+import { getApiBaseUrl } from './env';
+
+export const adminApi = axios.create({
+  withCredentials: true,
+  timeout: 25_000,
+});
+
+let refreshPromise: Promise<string | null> | null = null;
+
+export async function refreshAdminSession(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post<{ user: AuthUserSummary; accessToken: string }>(
+        `${getApiBaseUrl()}/auth/refresh?portal=admin`,
+        {},
+        { withCredentials: true, timeout: 15_000 },
+      )
+      .then((res) => {
+        useAdminAuthStore.getState().setSession({
+          user: res.data.user,
+          accessToken: res.data.accessToken,
+        });
+        return res.data.accessToken;
+      })
+      .catch(() => {
+        useAdminAuthStore.getState().clearSession();
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
 }
 
-function appendParams(url: string, params?: Record<string, unknown>): string {
-  if (!params) return url;
-  const sp = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') {
-      sp.set(k, String(v));
+adminApi.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  if (!config.baseURL) {
+    config.baseURL = getApiBaseUrl();
+  }
+  const state = useAdminAuthStore.getState();
+  config.headers = config.headers ?? {};
+
+  const isAuthEndpoint =
+    config.url?.includes('/auth/admin/login') || config.url?.includes('/auth/refresh');
+
+  let token = state.accessToken;
+  if (!token && state.user && !isAuthEndpoint) {
+    token = await refreshAdminSession();
+  }
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+adminApi.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined;
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/auth/admin/login') &&
+      !originalRequest.url?.includes('/auth/refresh')
+    ) {
+      originalRequest._retry = true;
+      const newToken = await refreshAdminSession();
+      if (newToken) {
+        originalRequest.headers = originalRequest.headers ?? {};
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return adminApi(originalRequest);
+      }
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.replace('/login');
+      }
     }
-  });
-  const qs = sp.toString();
-  if (!qs) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}${qs}`;
-}
-
-export const adminApi = {
-  get<T = any>(url: string, options?: AdminRequestOptions): Promise<{ data: T }> {
-    return localAdminRequest<T>('GET', appendParams(url, options?.params));
+    return Promise.reject(error);
   },
-  post<T = any>(url: string, data?: any, options?: AdminRequestOptions): Promise<{ data: T }> {
-    return localAdminRequest<T>('POST', appendParams(url, options?.params), data);
-  },
-  patch<T = any>(url: string, data?: any, options?: AdminRequestOptions): Promise<{ data: T }> {
-    return localAdminRequest<T>('PATCH', appendParams(url, options?.params), data);
-  },
-  delete<T = any>(url: string, options?: AdminRequestOptions): Promise<{ data: T }> {
-    return localAdminRequest<T>('DELETE', appendParams(url, options?.params));
-  },
-};
+);

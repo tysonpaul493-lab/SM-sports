@@ -3,21 +3,19 @@ import { serverFetch } from '@/lib/server-api';
 
 export const dynamic = 'force-dynamic';
 
-interface HomepageCms {
-  articles: Array<{
-    id: string;
-    title: string;
-    slug: string;
-    excerpt: string;
-    coverImage: string;
-    categoryTag: string;
-    authorName: string;
-    readMinutes: number;
-  }>;
+interface ArticleItem {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  coverImage: string;
+  categoryTag: string;
+  authorName: string;
+  readMinutes: number;
 }
 
 export default async function JournalPage() {
-  const cms = await serverFetch<HomepageCms>('/cms/homepage', { revalidate: 120 });
+  const articles = await serverFetch<ArticleItem[]>('/cms/articles', { revalidate: 120 });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -29,13 +27,17 @@ export default async function JournalPage() {
       </h1>
 
       <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {(cms?.articles ?? []).map((a) => (
+        {(articles ?? []).map((a) => (
           <Link
             key={a.id}
             href={`/journal/${a.slug}`}
             className="overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white transition hover:shadow-lg"
           >
-            <img src={a.coverImage} alt={a.title} className="aspect-video w-full object-cover" />
+            <img
+              src={a.coverImage || '/images/product-placeholder.svg'}
+              alt={a.title}
+              className="aspect-video w-full object-cover"
+            />
             <div className="p-6">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#E85D2A]">
                 {a.categoryTag} · {a.readMinutes} min read

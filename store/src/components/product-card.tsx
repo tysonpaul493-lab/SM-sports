@@ -49,7 +49,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
   const [quickImgIdx, setQuickImgIdx] = useState(0);
   const wishlisted = wishlistIds.includes(product.id);
 
-  const primaryImage = product.images[0]?.url ?? '/images/campus-cr-guide-1.webp';
+  const primaryImage = product.images[0]?.url || '/images/product-placeholder.svg';
   const defaultVariant =
     product.variants.find(
       (v) => (v.inventory?.quantityOnHand ?? 0) - (v.inventory?.quantityReserved ?? 0) > 0,

@@ -20,25 +20,59 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { PERMISSION_SLUGS } from '@sm-sports/shared';
 import { MotionPage, SmLogo } from '@sm-sports/ui';
 import { adminApi } from '@/lib/admin-api';
 import { getOptionalStorefrontUrl } from '@/lib/env';
 import { useAdminAuthStore } from '@/store/admin-auth.store';
 
-const primaryNav = [
-  { href: '/', label: 'Overview', icon: LayoutDashboard },
-  { href: '/products', label: 'Products', icon: ShoppingBag },
-  { href: '/orders', label: 'Orders', icon: PackageCheck },
-  { href: '/inventory', label: 'Inventory', icon: Boxes },
-  { href: '/reports', label: 'Reports', icon: FileSpreadsheet },
+const primaryNav: Array<{ href: string; label: string; icon: typeof LayoutDashboard; permissions: string[] }> = [
+  { href: '/', label: 'Overview', icon: LayoutDashboard, permissions: [PERMISSION_SLUGS.ANALYTICS_READ] },
+  { href: '/products', label: 'Products', icon: ShoppingBag, permissions: [PERMISSION_SLUGS.PRODUCTS_READ] },
+  { href: '/orders', label: 'Orders', icon: PackageCheck, permissions: [PERMISSION_SLUGS.ORDERS_READ] },
+  { href: '/inventory', label: 'Inventory', icon: Boxes, permissions: [PERMISSION_SLUGS.INVENTORY_READ] },
+  { href: '/reports', label: 'Reports', icon: FileSpreadsheet, permissions: [PERMISSION_SLUGS.REPORTS_EXPORT] },
 ];
 
-const secondaryNav = [
-  { href: '/categories', label: 'Categories & Brands', icon: FolderTree },
-  { href: '/customers', label: 'Customers & Support', icon: Users },
-  { href: '/coupons', label: 'Coupons & Offers', icon: Tag },
-  { href: '/marketing', label: 'Banners & Reviews', icon: Megaphone },
-  { href: '/settings', label: 'Settings & RBAC', icon: Settings },
+const secondaryNav: Array<{ href: string; label: string; icon: typeof LayoutDashboard; permissions: string[] }> = [
+  {
+    href: '/categories',
+    label: 'Categories & Brands',
+    icon: FolderTree,
+    permissions: [PERMISSION_SLUGS.CATEGORIES_WRITE, PERMISSION_SLUGS.BRANDS_WRITE],
+  },
+  {
+    href: '/customers',
+    label: 'Customers & Support',
+    icon: Users,
+    permissions: [PERMISSION_SLUGS.CUSTOMERS_READ],
+  },
+  {
+    href: '/coupons',
+    label: 'Coupons & Offers',
+    icon: Tag,
+    permissions: [PERMISSION_SLUGS.COUPONS_WRITE],
+  },
+  {
+    href: '/marketing',
+    label: 'Banners & Reviews',
+    icon: Megaphone,
+    permissions: [
+      PERMISSION_SLUGS.MARKETING_WRITE,
+      PERMISSION_SLUGS.REVIEWS_MODERATE,
+      PERMISSION_SLUGS.SUPPORT_WRITE,
+    ],
+  },
+  {
+    href: '/settings',
+    label: 'Settings & RBAC',
+    icon: Settings,
+    permissions: [
+      PERMISSION_SLUGS.SETTINGS_WRITE,
+      PERMISSION_SLUGS.ROLES_MANAGE,
+      PERMISSION_SLUGS.AUDIT_READ,
+    ],
+  },
 ];
 
 const allNavItems = [...primaryNav, ...secondaryNav];
@@ -58,10 +92,17 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const user = useAdminAuthStore((s) => s.user);
-  const refreshToken = useAdminAuthStore((s) => s.refreshToken);
+  const hasPermission = useAdminAuthStore((s) => s.hasPermission);
   const clearSession = useAdminAuthStore((s) => s.clearSession);
+  const visiblePrimaryNav = primaryNav.filter((item) =>
+    item.permissions.some((p) => hasPermission(p)),
+  );
+  const visibleSecondaryNav = secondaryNav.filter((item) =>
+    item.permissions.some((p) => hasPermission(p)),
+  );
+  const visibleAllNavItems = [...visiblePrimaryNav, ...visibleSecondaryNav];
   const [hydrated, setHydrated] = useState(false);
-  const isSecondaryActive = secondaryNav.some((item) => pathname.startsWith(item.href));
+  const isSecondaryActive = visibleSecondaryNav.some((item) => pathname.startsWith(item.href));
   const [showMoreNav, setShowMoreNav] = useState(isSecondaryActive);
 
   useEffect(() => {
@@ -83,7 +124,7 @@ export function AdminShell({
   }
 
   async function handleLogout() {
-    await adminApi.post('/auth/logout', { refreshToken }).catch(() => {});
+    await adminApi.post('/auth/logout?portal=admin').catch(() => {});
     clearSession();
     router.replace('/login');
   }
@@ -99,7 +140,7 @@ export function AdminShell({
           <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A918D]">
             Daily Operations
           </p>
-          {primaryNav.map((item) => {
+          {visiblePrimaryNav.map((item) => {
             const active =
               item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
             return (
@@ -125,53 +166,55 @@ export function AdminShell({
             );
           })}
 
-          <div className="pt-4">
-            <button
-              type="button"
-              onClick={() => setShowMoreNav(!showMoreNav)}
-              className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A918D] hover:text-white cursor-pointer"
-            >
-              Store Setup &amp; Tools
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${showMoreNav ? 'rotate-180' : ''}`}
-              />
-            </button>
-            <AnimatePresence initial={false}>
-              {showMoreNav ? (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="mt-1 space-y-1 overflow-hidden"
-                >
-                  {secondaryNav.map((item) => {
-                    const active = pathname.startsWith(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`relative flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                          active
-                            ? 'text-white'
-                            : 'text-[#A7ADA9] hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        {active ? (
-                          <motion.span
-                            layoutId="admin-nav-active"
-                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            className="absolute inset-0 rounded-xl bg-[#D95D39]"
-                          />
-                        ) : null}
-                        <item.icon className="relative z-10 h-4 w-4 shrink-0" />
-                        <span className="relative z-10">{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
+          {visibleSecondaryNav.length > 0 ? (
+            <div className="pt-4">
+              <button
+                type="button"
+                onClick={() => setShowMoreNav(!showMoreNav)}
+                className="flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8A918D] hover:text-white cursor-pointer"
+              >
+                Store Setup &amp; Tools
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${showMoreNav ? 'rotate-180' : ''}`}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {showMoreNav ? (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="mt-1 space-y-1 overflow-hidden"
+                  >
+                    {visibleSecondaryNav.map((item) => {
+                      const active = pathname.startsWith(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className={`relative flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                            active
+                              ? 'text-white'
+                              : 'text-[#A7ADA9] hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId="admin-nav-active"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 rounded-xl bg-[#D95D39]"
+                            />
+                          ) : null}
+                          <item.icon className="relative z-10 h-4 w-4 shrink-0" />
+                          <span className="relative z-10">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          ) : null}
         </nav>
 
         <div className="border-t border-white/10 p-4">
@@ -224,7 +267,7 @@ export function AdminShell({
 
         {/* Mobile Horizontal Nav */}
         <div className="flex gap-2 overflow-x-auto border-b border-[#E2DFD7] bg-white px-4 py-2 lg:hidden">
-          {allNavItems.map((item) => (
+          {visibleAllNavItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}

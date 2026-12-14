@@ -21,6 +21,7 @@ export default async function CategoryPage(props: {
     serverFetch<{ name: string; description?: string }>(`/categories/${slug}`, { revalidate: 120 }),
     serverFetch<{
       items: ProductCardItem[];
+      facets?: { sizes: string[]; colors: string[] };
       meta: { total: number; page: number; limit: number; totalPages: number };
     }>(`/products?${qs.toString()}`, { noStore: true }),
     serverFetch<Array<{ id: string; name: string; slug: string }>>('/categories', { revalidate: 120 }),
@@ -33,6 +34,7 @@ export default async function CategoryPage(props: {
         title={catInfo?.name ?? slug.replace(/-/g, ' ').toUpperCase()}
         lockedCategorySlug={slug}
         products={catalog?.items ?? []}
+        facets={catalog?.facets}
         meta={catalog?.meta ?? { total: 0, page: 1, limit: 12, totalPages: 1 }}
         categories={categories ?? []}
         brands={brands ?? []}

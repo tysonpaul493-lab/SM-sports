@@ -195,10 +195,20 @@ export default function OrderTrackingPage() {
               <Truck className="h-4 w-4 text-[#E85D2A]" /> Shipment Details
             </h2>
             {order.shipment ? (
-              <div className="mt-2 text-xs text-[#454D49]">
+              <div className="mt-2 space-y-1 text-xs text-[#454D49]">
                 <p>Courier: <strong>{order.shipment.courierName ?? 'Assigned'}</strong></p>
                 <p className="font-mono">AWB: {order.shipment.awbCode ?? 'Pending pickup'}</p>
                 <p>Status: {order.shipment.status}</p>
+                {order.shipment.trackingUrl ? (
+                  <a
+                    href={order.shipment.trackingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block pt-1 font-bold text-[#E85D2A] underline"
+                  >
+                    Track Live Shipment ↗
+                  </a>
+                ) : null}
               </div>
             ) : (
               <p className="mt-2 text-xs text-[#646C68]">Awaiting warehouse dispatch</p>
@@ -224,7 +234,7 @@ export default function OrderTrackingPage() {
             <div key={item.id} className="flex items-center justify-between py-3 text-xs">
               <div className="flex items-center gap-3">
                 <img
-                  src={item.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                  src={item.imageUrl || '/images/product-placeholder.svg'}
                   alt={item.productName}
                   className="h-12 w-12 rounded-xl bg-[#F4F2EC] object-cover"
                 />

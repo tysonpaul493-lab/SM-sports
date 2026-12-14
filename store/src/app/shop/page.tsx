@@ -17,6 +17,7 @@ export default async function ShopPage(props: {
   const [catalog, categories, brands] = await Promise.all([
     serverFetch<{
       items: ProductCardItem[];
+      facets?: { sizes: string[]; colors: string[] };
       meta: { total: number; page: number; limit: number; totalPages: number };
     }>(`/products?${qs.toString()}`, { noStore: true }),
     serverFetch<Array<{ id: string; name: string; slug: string; children?: Array<{ id: string; name: string; slug: string }> }>>('/categories', { revalidate: 120 }),
@@ -38,6 +39,7 @@ export default async function ShopPage(props: {
       <ShopCatalog
         title="All Performance Sports Gear"
         products={catalog?.items ?? []}
+        facets={catalog?.facets}
         meta={catalog?.meta ?? { total: 0, page: 1, limit: 12, totalPages: 1 }}
         categories={categories ?? []}
         brands={brands ?? []}

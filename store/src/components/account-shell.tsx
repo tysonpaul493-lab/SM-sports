@@ -38,7 +38,6 @@ export function AccountShell({
   const pathname = usePathname();
   const router = useRouter();
   const user = useCommerceStore((s) => s.user);
-  const refreshToken = useCommerceStore((s) => s.refreshToken);
   const clearSession = useCommerceStore((s) => s.clearSession);
 
   if (!user) {
@@ -60,7 +59,7 @@ export function AccountShell({
   }
 
   async function handleLogout() {
-    await api.post('/auth/logout', { refreshToken }).catch(() => {});
+    await api.post('/auth/logout?portal=store').catch(() => {});
     clearSession();
     router.push('/');
   }

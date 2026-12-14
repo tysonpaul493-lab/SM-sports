@@ -104,7 +104,7 @@ export function CartDrawer() {
                       className="flex gap-3.5 rounded-2xl border border-[#E2DFD7] bg-white p-3.5"
                     >
                       <img
-                        src={item.variant.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                        src={item.variant.imageUrl || '/images/product-placeholder.svg'}
                         alt={item.product.name}
                         className="h-20 w-20 rounded-xl bg-[#F4F2EC] object-cover"
                       />
@@ -184,7 +184,7 @@ export function CartDrawer() {
                     <input
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
-                      placeholder="Promo code (e.g. PLAY15)"
+                      placeholder="Enter promo code"
                       className="h-9 flex-1 rounded-xl border border-[#D4D0C7] px-3 text-xs uppercase"
                     />
                     <motion.button

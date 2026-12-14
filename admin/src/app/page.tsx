@@ -76,9 +76,17 @@ export default function AdminDashboardPage() {
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [activeTab, setActiveTab] = useState<'revenue' | 'breakdown'>('revenue');
 
-  const { data: overview, isLoading: loadingOverview } = useQuery<AnalyticsOverviewDto>({
-    queryKey: ['admin-overview'],
-    queryFn: async () => (await adminApi.get('/admin/analytics/overview')).data,
+  const { data: overview, isLoading: loadingOverview } = useQuery<
+    AnalyticsOverviewDto & { actualProfitPaise?: number; grossMarginPercent?: number }
+  >({
+    queryKey: ['admin-overview', from, to],
+    queryFn: async () => {
+      const qs = new URLSearchParams();
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      const q = qs.toString();
+      return (await adminApi.get(`/admin/analytics/overview${q ? `?${q}` : ''}`)).data;
+    },
   });
 
   const { data: revenue } = useQuery<RevenueAnalyticsResponse>({
@@ -91,7 +99,7 @@ export default function AdminDashboardPage() {
     },
   });
 
-  async function downloadExport(format: 'csv' | 'xlsx') {
+  async function downloadExport(format: 'csv' | 'xlsx' | 'pdf') {
     const qs = new URLSearchParams({ granularity, format });
     if (from) qs.set('from', from);
     if (to) qs.set('to', to);
@@ -109,7 +117,13 @@ export default function AdminDashboardPage() {
   const primaryKpis = overview
     ? [
         { label: 'Total Revenue', val: formatInr(overview.totalRevenuePaise), sub: `${formatInr(overview.monthlyRevenuePaise)} this month`, icon: IndianRupee, accent: 'text-[#142E24]' },
-        { label: 'Estimated Profit', val: formatInr(overview.estimatedProfitPaise), sub: `Avg Order ${formatInr(overview.averageOrderValuePaise)}`, icon: TrendingUp, accent: 'text-emerald-700' },
+        {
+          label: 'Actual / Est. Profit',
+          val: formatInr(overview.actualProfitPaise ?? 0),
+          sub: `Est. (all paid): ${formatInr(overview.estimatedProfitPaise)}`,
+          icon: TrendingUp,
+          accent: 'text-emerald-700',
+        },
         { label: 'Total Orders', val: String(overview.totalOrders), sub: `${overview.completedOrders} completed · ${overview.pendingOrders} pending`, icon: PackageCheck, accent: 'text-[#111815]' },
         { label: 'Total Customers', val: String(overview.totalCustomers), sub: `+${overview.newCustomersThisMonth} new · ${overview.totalProducts} products`, icon: Users, accent: 'text-[#D95D39]' },
       ]
@@ -120,6 +134,8 @@ export default function AdminDashboardPage() {
         { label: 'Daily Revenue', val: formatInr(overview.dailyRevenuePaise), accent: 'text-[#142E24]' },
         { label: 'Monthly Revenue', val: formatInr(overview.monthlyRevenuePaise), accent: 'text-[#142E24]' },
         { label: 'Yearly Revenue', val: formatInr(overview.yearlyRevenuePaise), accent: 'text-[#142E24]' },
+        { label: 'Actual Profit (Delivered)', val: formatInr(overview.actualProfitPaise ?? 0), accent: 'text-emerald-700' },
+        { label: 'Estimated Profit (Paid)', val: formatInr(overview.estimatedProfitPaise), accent: 'text-emerald-600' },
         { label: 'Avg Order Value', val: formatInr(overview.averageOrderValuePaise), accent: 'text-[#111815]' },
         { label: 'Completed Orders', val: String(overview.completedOrders), accent: 'text-emerald-700' },
         { label: 'Pending Orders', val: String(overview.pendingOrders), accent: 'text-amber-700' },
@@ -178,6 +194,15 @@ export default function AdminDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-full bg-[#142E24] px-4 py-2 text-xs font-bold text-white cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> Export Excel
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.03, y: -1 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => downloadExport('pdf')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D0C7] bg-white px-4 py-2 text-xs font-bold text-[#142E24] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" /> Export PDF
           </motion.button>
         </div>
       }

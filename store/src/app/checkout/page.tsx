@@ -37,6 +37,36 @@ interface AddressRecord {
   isDefault: boolean;
 }
 
+interface CheckoutPreview {
+  items: Array<{
+    variantId: string;
+    productId: string;
+    productName: string;
+    variantTitle: string;
+    sku: string;
+    imageUrl?: string | null;
+    quantity: number;
+    unitPricePaise: number;
+    lineSubtotalPaise: number;
+    gstRateBps: number;
+    availableStock: number;
+  }>;
+  subtotalPaise: number;
+  discountPaise: number;
+  shippingPaise: number;
+  taxPaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  igstPaise: number;
+  totalPaise: number;
+  couponCode: string | null;
+  codEnabled: boolean;
+  codEligible: boolean;
+  codMaxOrderPaise: number;
+  razorpayEnabled: boolean;
+  razorpayConfigured: boolean;
+}
+
 function CheckoutContent() {
   const router = useRouter();
   const sp = useSearchParams();
@@ -53,16 +83,13 @@ function CheckoutContent() {
     'RAZORPAY_UPI' | 'RAZORPAY_CARD' | 'RAZORPAY_NETBANKING' | 'RAZORPAY_WALLET' | 'COD'
   >('RAZORPAY_UPI');
   const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [preview, setPreview] = useState<CheckoutPreview | null>(null);
+  const [previewError, setPreviewError] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
-  const [simRazorpay, setSimRazorpay] = useState<{
-    orderId: string;
-    orderNumber: string;
-    razorpayOrderId: string;
-    amountPaise: number;
-  } | null>(null);
 
   const {
     register,
@@ -86,6 +113,51 @@ function CheckoutContent() {
       })
       .catch(() => {});
   }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    setPreviewError('');
+    const body: Record<string, unknown> = {
+      addressId: selectedAddressId || undefined,
+      couponCode: appliedCoupon || cart?.coupon?.code || undefined,
+    };
+    if (buyNowVariant) {
+      body.buyNowItem = { variantId: buyNowVariant, quantity: buyNowQty };
+    }
+    api
+      .post<CheckoutPreview>('/checkout/preview', body)
+      .then((res) => {
+        if (cancelled) return;
+        setPreview(res.data);
+        if (
+          (!res.data.razorpayEnabled || !res.data.razorpayConfigured) &&
+          res.data.codEligible &&
+          paymentMethod !== 'COD'
+        ) {
+          setPaymentMethod('COD');
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const msg =
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'Failed to calculate server checkout totals';
+        setPreviewError(Array.isArray(msg) ? msg.join(', ') : msg);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    user,
+    selectedAddressId,
+    appliedCoupon,
+    cart?.itemCount,
+    cart?.subtotalPaise,
+    cart?.coupon?.code,
+    buyNowVariant,
+    buyNowQty,
+  ]);
 
   if (!user) {
     return (
@@ -144,7 +216,7 @@ function CheckoutContent() {
       const payload: Record<string, unknown> = {
         addressId: selectedAddressId,
         paymentMethod,
-        couponCode: couponCode || cart?.coupon?.code || undefined,
+        couponCode: appliedCoupon || couponCode || cart?.coupon?.code || undefined,
         notes: notes || undefined,
       };
       if (buyNowVariant) {
@@ -164,16 +236,6 @@ function CheckoutContent() {
       if (paymentMethod === 'COD' || !data.razorpay) {
         await refetch();
         router.push(`/orders/${data.order.orderNumber}`);
-        return;
-      }
-
-      if (data.razorpay.keyId === 'rzp_demo_frontend') {
-        setSimRazorpay({
-          orderId: data.order.id,
-          orderNumber: data.order.orderNumber,
-          razorpayOrderId: data.razorpay.razorpayOrderId,
-          amountPaise: data.razorpay.amountPaise,
-        });
         return;
       }
 
@@ -399,24 +461,66 @@ function CheckoutContent() {
             <h2 className="flex items-center gap-2 text-base font-extrabold text-[#111815]">
               <CreditCard className="h-4 w-4 text-[#E85D2A]" /> 2. Payment Method
             </h2>
+            {preview && (!preview.razorpayEnabled || !preview.razorpayConfigured) ? (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+                Online Razorpay payments require live Razorpay API credentials on the server.
+                {preview.codEligible
+                  ? ' Cash on Delivery is available for this order.'
+                  : ' Please contact store support to enable payments.'}
+              </p>
+            ) : null}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
-                { id: 'RAZORPAY_UPI', label: 'UPI (GPay / PhonePe / Paytm)', sub: 'Instant zero-fee UPI' },
-                { id: 'RAZORPAY_CARD', label: 'Credit / Debit Cards', sub: 'Visa, Mastercard, RuPay' },
-                { id: 'RAZORPAY_NETBANKING', label: 'Net Banking', sub: 'All major Indian banks' },
-                { id: 'RAZORPAY_WALLET', label: 'Wallets', sub: 'Supported Razorpay wallets' },
-                { id: 'COD', label: 'Cash on Delivery (COD)', sub: 'Up to ₹15,000 eligible' },
+                {
+                  id: 'RAZORPAY_UPI',
+                  label: 'UPI (GPay / PhonePe / Paytm)',
+                  sub: 'Instant zero-fee UPI',
+                  disabled: Boolean(preview && (!preview.razorpayEnabled || !preview.razorpayConfigured)),
+                },
+                {
+                  id: 'RAZORPAY_CARD',
+                  label: 'Credit / Debit Cards',
+                  sub: 'Visa, Mastercard, RuPay',
+                  disabled: Boolean(preview && (!preview.razorpayEnabled || !preview.razorpayConfigured)),
+                },
+                {
+                  id: 'RAZORPAY_NETBANKING',
+                  label: 'Net Banking',
+                  sub: 'All major Indian banks',
+                  disabled: Boolean(preview && (!preview.razorpayEnabled || !preview.razorpayConfigured)),
+                },
+                {
+                  id: 'RAZORPAY_WALLET',
+                  label: 'Wallets',
+                  sub: 'Supported Razorpay wallets',
+                  disabled: Boolean(preview && (!preview.razorpayEnabled || !preview.razorpayConfigured)),
+                },
+                {
+                  id: 'COD',
+                  label: 'Cash on Delivery (COD)',
+                  sub: !preview
+                    ? 'Checking eligibility...'
+                    : !preview.codEnabled
+                      ? 'Disabled by store settings'
+                      : preview.codEligible
+                        ? `Eligible up to ${formatInr(preview.codMaxOrderPaise)}`
+                        : `Orders up to ${formatInr(preview.codMaxOrderPaise)} only`,
+                  disabled: Boolean(preview && !preview.codEligible),
+                },
               ].map((m) => (
                 <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
+                  whileHover={m.disabled ? undefined : { scale: 1.02 }}
+                  whileTap={m.disabled ? undefined : { scale: 0.97 }}
                   key={m.id}
                   type="button"
-                  onClick={() => setPaymentMethod(m.id as typeof paymentMethod)}
-                  className={`rounded-2xl border-2 p-4 text-left transition cursor-pointer ${
-                    paymentMethod === m.id
-                      ? 'border-[#142E24] bg-[#F7F6F2]'
-                      : 'border-[#E2DFD7] bg-white'
+                  disabled={m.disabled}
+                  onClick={() => !m.disabled && setPaymentMethod(m.id as typeof paymentMethod)}
+                  className={`rounded-2xl border-2 p-4 text-left transition ${
+                    m.disabled
+                      ? 'cursor-not-allowed border-[#E2DFD7] bg-[#F7F6F2] opacity-55'
+                      : paymentMethod === m.id
+                        ? 'cursor-pointer border-[#142E24] bg-[#F7F6F2]'
+                        : 'cursor-pointer border-[#E2DFD7] bg-white'
                   }`}
                 >
                   <p className="text-xs font-extrabold text-[#111815]">{m.label}</p>
@@ -441,57 +545,94 @@ function CheckoutContent() {
         <div className="h-fit rounded-2xl border border-[#E2DFD7] bg-white p-6 space-y-4">
           <h2 className="text-base font-extrabold text-[#111815]">Checkout Summary</h2>
 
-          {buyNowVariant ? (
-            <p className="rounded-xl bg-[#EFECE6] px-3 py-2 text-xs font-semibold text-[#142E24]">
-              Express Buy Now Checkout (Quantity: {buyNowQty})
-            </p>
-          ) : (
-            <div className="max-h-56 space-y-2.5 overflow-y-auto">
-              {(cart?.items ?? []).map((item) => (
-                <div key={item.id} className="flex justify-between gap-2 text-xs">
-                  <span className="text-[#454D49]">
-                    {item.product.name} × {item.quantity}
-                  </span>
-                  <span className="font-mono font-bold text-[#111815]">
-                    {formatInr(item.lineTotalPaise)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="max-h-56 space-y-2.5 overflow-y-auto">
+            {(preview?.items ?? []).length > 0
+              ? preview!.items.map((item) => (
+                  <div key={item.variantId} className="flex justify-between gap-2 text-xs">
+                    <span className="text-[#454D49]">
+                      {item.productName} ({item.variantTitle}) × {item.quantity}
+                    </span>
+                    <span className="font-mono font-bold text-[#111815]">
+                      {formatInr(item.lineSubtotalPaise)}
+                    </span>
+                  </div>
+                ))
+              : (cart?.items ?? []).map((item) => (
+                  <div key={item.id} className="flex justify-between gap-2 text-xs">
+                    <span className="text-[#454D49]">
+                      {item.product.name} × {item.quantity}
+                    </span>
+                    <span className="font-mono font-bold text-[#111815]">
+                      {formatInr(item.lineTotalPaise)}
+                    </span>
+                  </div>
+                ))}
+          </div>
 
-          <div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setAppliedCoupon(couponCode.trim().toUpperCase());
+            }}
+            className="flex gap-2"
+          >
             <input
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-              placeholder="Override / Apply Promo Code"
-              className="h-10 w-full rounded-xl border border-[#D4D0C7] px-3 text-xs uppercase"
+              placeholder="Enter Promo Code"
+              className="h-10 flex-1 rounded-xl border border-[#D4D0C7] px-3 text-xs uppercase"
             />
-          </div>
+            <button
+              type="submit"
+              className="h-10 rounded-xl bg-[#142E24] px-4 text-xs font-bold text-white cursor-pointer"
+            >
+              Apply
+            </button>
+          </form>
+          {preview?.couponCode ? (
+            <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <span>Applied code: {preview.couponCode}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCouponCode('');
+                  setAppliedCoupon('');
+                }}
+                className="font-bold underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
+          {previewError ? <p className="text-xs font-semibold text-red-600">{previewError}</p> : null}
 
-          {!buyNowVariant && cart ? (
+          {preview ? (
             <div className="space-y-2 border-t border-[#EFECE6] pt-4 text-xs text-[#646C68]">
               <div className="flex justify-between">
                 <span>Subtotal (incl. GST)</span>
                 <span className="font-mono font-bold text-[#111815]">
-                  {formatInr(cart.subtotalPaise)}
+                  {formatInr(preview.subtotalPaise)}
                 </span>
               </div>
-              {cart.discountPaise > 0 ? (
+              {preview.discountPaise > 0 ? (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Discount</span>
-                  <span className="font-mono font-bold">-{formatInr(cart.discountPaise)}</span>
+                  <span>Coupon Discount</span>
+                  <span className="font-mono font-bold">-{formatInr(preview.discountPaise)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between">
                 <span>Shipping</span>
                 <span className="font-mono font-bold text-[#111815]">
-                  {cart.shippingPaise === 0 ? 'FREE' : formatInr(cart.shippingPaise)}
+                  {preview.shippingPaise === 0 ? 'FREE' : formatInr(preview.shippingPaise)}
                 </span>
+              </div>
+              <div className="flex justify-between text-[11px]">
+                <span>Included GST ({preview.igstPaise > 0 ? 'IGST' : 'CGST + SGST'})</span>
+                <span className="font-mono">{formatInr(preview.taxPaise)}</span>
               </div>
               <div className="flex justify-between border-t border-[#EFECE6] pt-3 text-base font-extrabold text-[#111815]">
                 <span>Total</span>
-                <span className="font-mono text-[#142E24]">{formatInr(cart.totalPaise)}</span>
+                <span className="font-mono text-[#142E24]">{formatInr(preview.totalPaise)}</span>
               </div>
             </div>
           ) : null}
@@ -500,7 +641,13 @@ function CheckoutContent() {
             whileHover={{ scale: 1.02, y: -1 }}
             whileTap={{ scale: 0.96 }}
             type="button"
-            disabled={submitting}
+            disabled={
+              submitting ||
+              !preview ||
+              preview.items.length === 0 ||
+              (paymentMethod !== 'COD' && (!preview.razorpayEnabled || !preview.razorpayConfigured)) ||
+              (paymentMethod === 'COD' && !preview.codEligible)
+            }
             onClick={handlePlaceOrder}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#E85D2A] text-sm font-bold text-white transition hover:bg-[#C94A1C] disabled:opacity-60 cursor-pointer"
           >
@@ -517,81 +664,6 @@ function CheckoutContent() {
           </p>
         </div>
       </div>
-
-      {simRazorpay ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#E2DFD7] bg-white shadow-2xl">
-            <div className="bg-[#142E24] px-6 py-5 text-white">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#FF9F7A]">
-                  Razorpay Checkout
-                </span>
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold">
-                  {simRazorpay.razorpayOrderId}
-                </span>
-              </div>
-              <h3 className="mt-2 font-[var(--font-display)] text-2xl font-extrabold">
-                SM Sports India
-              </h3>
-              <p className="mt-1 font-mono text-xl font-extrabold text-[#E6D5B8]">
-                {formatInr(simRazorpay.amountPaise)}
-              </p>
-            </div>
-            <div className="space-y-4 p-6 text-xs">
-              <p className="text-[#454D49]">
-                Paying for order <strong className="font-mono text-[#111815]">{simRazorpay.orderNumber}</strong>{' '}
-                via <strong className="text-[#142E24]">{paymentMethod.replace('RAZORPAY_', '')}</strong>.
-              </p>
-              <div className="flex flex-col gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.post('/payments/razorpay/verify', {
-                      orderId: simRazorpay.orderId,
-                      razorpayOrderId: simRazorpay.razorpayOrderId,
-                      razorpayPaymentId: `pay_sim_${Date.now()}`,
-                      razorpaySignature: `sig_sim_${Date.now()}`,
-                    });
-                    await refetch();
-                    const num = simRazorpay.orderNumber;
-                    setSimRazorpay(null);
-                    router.push(`/orders/${num}`);
-                  }}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#142E24] font-bold text-white transition hover:bg-[#1E4536] cursor-pointer"
-                >
-                  <CheckCircle2 className="h-4 w-4" /> Complete Payment ({formatInr(simRazorpay.amountPaise)})
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api.post('/payments/razorpay/failed', {
-                      orderId: simRazorpay.orderId,
-                      razorpayOrderId: simRazorpay.razorpayOrderId,
-                      description: 'Simulated payment decline at gateway',
-                    });
-                    setSimRazorpay(null);
-                    setErrorMsg('Payment failed at gateway simulation. Order stock restored.');
-                    setSubmitting(false);
-                  }}
-                  className="h-10 w-full rounded-full border border-red-200 bg-red-50 font-bold text-red-700 transition hover:bg-red-100 cursor-pointer"
-                >
-                  Simulate Failed Payment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimRazorpay(null);
-                    setSubmitting(false);
-                  }}
-                  className="h-9 w-full text-center font-semibold text-[#646C68] hover:text-[#111815] cursor-pointer"
-                >
-                  Cancel Checkout
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </MotionPage>
   );
 }

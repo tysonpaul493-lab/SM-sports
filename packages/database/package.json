@@ -1,0 +1,34 @@
+{
+  "name": "@sm-sports/database",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/migrate.ts",
+    "db:deploy": "drizzle-kit migrate",
+    "db:verify": "tsx src/verify-schema.ts",
+    "db:seed": "pnpm --filter @sm-sports/shared build && tsx src/seed.ts",
+    "bootstrap:admin": "pnpm --filter @sm-sports/shared build && tsx src/bootstrap-admin.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sm-sports/shared": "workspace:*",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.5.0",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "@sm-sports/config": "workspace:*",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

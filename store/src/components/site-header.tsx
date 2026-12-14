@@ -49,6 +49,27 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   const setWishlistIds = useCommerceStore((s) => s.setWishlistIds);
   const setCartOpen = useCommerceStore((s) => s.setCartOpen);
 
+  const [activeCoupon, setActiveCoupon] = useState<{ code: string; title: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<Array<{ code: string; title: string }>>('/coupons/active')
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.data) && res.data.length > 0) {
+          setActiveCoupon({ code: res.data[0]!.code, title: res.data[0]!.title });
+        }
+      })
+      .catch(() => {
+        // Ignore transient coupon promo banner fetch errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!user?.id) {
       setWishlistIds([]);
@@ -105,11 +126,17 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2DFD7] bg-[#F7F6F2]/95 backdrop-blur-md">
       <div className="bg-[#142E24] px-4 py-2 text-center text-xs font-medium tracking-wide text-[#F7F6F2]">
-        Free Express Delivery across India above ₹1,999 · Use{' '}
-        <span className="inline-block rounded-md bg-[#D95D39] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
-          PLAY15
-        </span>{' '}
-        for 15% Off Pro Gear · GST Tax Invoices on Every Order
+        {activeCoupon ? (
+          <>
+            Free Express Delivery across India above ₹1,999 · Use{' '}
+            <span className="inline-block rounded-md bg-[#D95D39] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+              {activeCoupon.code}
+            </span>{' '}
+            · {activeCoupon.title}
+          </>
+        ) : (
+          'Free Express Delivery across India above ₹1,999 · 100% Authorized Brands · GST Tax Invoices on Every Order'
+        )}
       </div>
 
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8">
@@ -183,23 +210,21 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
               </AnimatePresence>
             </div>
 
-            {['cricket', 'running', 'football', 'badminton', 'outdoor', 'gym'].map(
-              (slug, idx) => (
-                <Link
-                  key={slug}
-                  href={`/category/${slug}`}
-                  className={`whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-semibold capitalize text-[#111815] transition hover:bg-[#EFECE6] xl:px-2.5 xl:text-sm ${
-                    idx >= 4 ? 'hidden xl:inline-block' : ''
-                  }`}
-                >
-                  {slug}
-                </Link>
-              ),
-            )}
+            {categories.slice(0, 6).map((cat, idx) => (
+              <Link
+                key={cat.id}
+                href={`/category/${cat.slug}`}
+                className={`whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-semibold text-[#111815] transition hover:bg-[#EFECE6] xl:px-2.5 xl:text-sm ${
+                  idx >= 4 ? 'hidden xl:inline-block' : ''
+                }`}
+              >
+                {cat.name}
+              </Link>
+            ))}
           </nav>
         </div>
 
-        {/* Meilisearch Autocomplete Search */}
+        {/* PostgreSQL Full-Text Autocomplete Search */}
         <div className="relative hidden min-w-0 max-w-[155px] flex-1 md:block xl:max-w-xs">
           <form onSubmit={handleSearchSubmit}>
             <div className="relative">
@@ -230,14 +255,43 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
                   <p className="text-xs text-[#646C68]">No gear found for &ldquo;{query}&rdquo;</p>
                 ) : (
                   <div className="space-y-3">
+                    {results.categories.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 border-b border-[#EFECE6] pb-2">
+                        {results.categories.slice(0, 4).map((c) => (
+                          <Link
+                            key={c.id}
+                            href={`/category/${c.slug}`}
+                            onClick={() => setShowDropdown(false)}
+                            className="rounded-full bg-[#EFECE6] px-2.5 py-1 text-[11px] font-bold text-[#142E24] hover:bg-[#142E24] hover:text-white"
+                          >
+                            {c.name}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null}
+                    {results.brands.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 border-b border-[#EFECE6] pb-2">
+                        {results.brands.slice(0, 4).map((b) => (
+                          <Link
+                            key={b.id}
+                            href={`/brands/${b.slug}`}
+                            onClick={() => setShowDropdown(false)}
+                            className="rounded-full border border-[#D4D0C7] px-2.5 py-1 text-[11px] font-semibold text-[#454D49] hover:border-[#142E24]"
+                          >
+                            Brand: {b.name}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null}
                     {results.products.slice(0, 5).map((p) => (
                       <Link
                         key={p.id}
                         href={`/products/${p.slug}`}
+                        onClick={() => setShowDropdown(false)}
                         className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-[#F7F6F2]"
                       >
                         <img
-                          src={p.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                          src={p.imageUrl || '/images/product-placeholder.svg'}
                           alt={p.name}
                           className="h-10 w-10 rounded-lg bg-[#F4F2EC] object-cover"
                         />

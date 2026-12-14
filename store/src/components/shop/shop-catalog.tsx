@@ -25,6 +25,7 @@ export function ShopCatalog({
   meta,
   categories,
   brands,
+  facets,
   title,
   lockedCategorySlug,
   lockedBrandSlug,
@@ -33,6 +34,7 @@ export function ShopCatalog({
   meta: { total: number; page: number; limit: number; totalPages: number };
   categories: FilterCategory[];
   brands: FilterBrand[];
+  facets?: { sizes: string[]; colors: string[] };
   title: string;
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
@@ -48,8 +50,44 @@ export function ShopCatalog({
   const activeColor = sp.get('color') ?? '';
   const activeRating = sp.get('minRating') ?? '';
   const activeInStock = sp.get('inStock') === 'true';
+  const activeMinPrice = sp.get('minPrice') ?? '';
   const activeMaxPrice = sp.get('maxPrice') ?? '';
   const activeQ = sp.get('q') ?? '';
+  const [minPriceInr, setMinPriceInr] = useState(
+    activeMinPrice ? String(Math.round(Number(activeMinPrice) / 100)) : '',
+  );
+  const [maxPriceInr, setMaxPriceInr] = useState(
+    activeMaxPrice ? String(Math.round(Number(activeMaxPrice) / 100)) : '',
+  );
+
+  function applyPriceRange() {
+    const next = new URLSearchParams(sp.toString());
+    if (minPriceInr.trim() && Number(minPriceInr) >= 0) {
+      next.set('minPrice', String(Math.round(Number(minPriceInr) * 100)));
+    } else {
+      next.delete('minPrice');
+    }
+    if (maxPriceInr.trim() && Number(maxPriceInr) > 0) {
+      next.set('maxPrice', String(Math.round(Number(maxPriceInr) * 100)));
+    } else {
+      next.delete('maxPrice');
+    }
+    next.delete('page');
+    const base = lockedCategorySlug
+      ? `/category/${lockedCategorySlug}`
+      : lockedBrandSlug
+        ? `/brands/${lockedBrandSlug}`
+        : '/shop';
+    const qs = next.toString();
+    router.push(qs ? `${base}?${qs}` : base);
+  }
+
+  const sizeOptions = Array.from(
+    new Set([...(facets?.sizes ?? []), ...(activeSize ? [activeSize] : [])]),
+  );
+  const colorOptions = Array.from(
+    new Set([...(facets?.colors ?? []), ...(activeColor ? [activeColor] : [])]),
+  );
 
   function updateParam(key: string, value: string | null) {
     const next = new URLSearchParams(sp.toString());
@@ -178,11 +216,38 @@ export function ShopCatalog({
         </div>
       ) : null}
 
-      {/* Max Price */}
+      {/* Price Range */}
       <div>
         <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#646C68]">
-          Price Ceiling
+          Price Range (INR)
         </p>
+        <div className="mb-2 grid grid-cols-[1fr_1fr_auto] gap-1.5">
+          <input
+            type="number"
+            min={0}
+            value={minPriceInr}
+            onChange={(e) => setMinPriceInr(e.target.value)}
+            placeholder="Min ₹"
+            aria-label="Minimum price INR"
+            className="h-8 w-full rounded-lg border border-[#D4D0C7] px-2 text-xs"
+          />
+          <input
+            type="number"
+            min={0}
+            value={maxPriceInr}
+            onChange={(e) => setMaxPriceInr(e.target.value)}
+            placeholder="Max ₹"
+            aria-label="Maximum price INR"
+            className="h-8 w-full rounded-lg border border-[#D4D0C7] px-2 text-xs"
+          />
+          <button
+            type="button"
+            onClick={applyPriceRange}
+            className="h-8 rounded-lg bg-[#142E24] px-2.5 text-[11px] font-bold text-white cursor-pointer"
+          >
+            Go
+          </button>
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {[
             { label: 'Under ₹5,000', val: '500000' },
@@ -207,38 +272,40 @@ export function ShopCatalog({
         </div>
       </div>
 
-      {/* Size & Color */}
-      <div>
-        <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#646C68]">
-          Size
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {['SH', 'LH', 'UK 7', 'UK 8', 'UK 9', 'Size 5', '35L', 'M', 'L', '24 kg'].map((sz) => (
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.94 }}
-              key={sz}
-              type="button"
-              onClick={() => updateParam('size', activeSize === sz ? null : sz)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                activeSize === sz
-                  ? 'border-[#142E24] bg-[#142E24] text-white'
-                  : 'border-[#D4D0C7] bg-white text-[#111815]'
-              }`}
-            >
-              {sz}
-            </motion.button>
-          ))}
+      {/* Size & Color from DB Facets */}
+      {sizeOptions.length > 0 ? (
+        <div>
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#646C68]">
+            Size
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {sizeOptions.map((sz) => (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                key={sz}
+                type="button"
+                onClick={() => updateParam('size', activeSize === sz ? null : sz)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  activeSize === sz
+                    ? 'border-[#142E24] bg-[#142E24] text-white'
+                    : 'border-[#D4D0C7] bg-white text-[#111815]'
+                }`}
+              >
+                {sz}
+              </motion.button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <div>
-        <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#646C68]">
-          Color
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {['Royal Blue', 'Crisp White', 'Classic White', 'Black Rust', 'Matte Obsidian'].map(
-            (clr) => (
+      {colorOptions.length > 0 ? (
+        <div>
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#646C68]">
+            Color
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {colorOptions.map((clr) => (
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.94 }}
@@ -253,10 +320,10 @@ export function ShopCatalog({
               >
                 {clr}
               </motion.button>
-            ),
-          )}
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Rating */}
       <div>

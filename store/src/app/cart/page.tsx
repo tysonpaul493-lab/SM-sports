@@ -44,7 +44,7 @@ export default function CartPage() {
                 className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#E2DFD7] bg-white p-4"
               >
                 <img
-                  src={item.variant.imageUrl ?? '/images/campus-cr-guide-1.webp'}
+                  src={item.variant.imageUrl || '/images/product-placeholder.svg'}
                   alt={item.product.name}
                   className="h-24 w-24 rounded-xl bg-[#F4F2EC] object-cover"
                 />
@@ -132,7 +132,7 @@ export default function CartPage() {
                 <input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="Coupon (PLAY15)"
+                  placeholder="Enter promo code"
                   className="h-10 flex-1 rounded-xl border border-[#D4D0C7] px-3 text-xs uppercase"
                 />
                 <motion.button
