@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useAdminFeedback } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface CategoryRow {
   id: string;
@@ -36,7 +36,7 @@ interface BrandRow {
 
 export default function AdminCategoriesAndBrandsPage() {
   const qc = useQueryClient();
-  const { showToast } = useAdminFeedback();
+  const { showToast, confirmAction } = useAdminFeedback();
 
   // Category state
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -87,7 +87,11 @@ export default function AdminCategoriesAndBrandsPage() {
     try {
       const payload = {
         name: catName,
-        slug: catSlug || catName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug:
+          (catSlug || catName)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, ''),
         parentId: parentId || null,
         imageUrl: catImageUrl || undefined,
         description: catDesc || undefined,
@@ -104,8 +108,8 @@ export default function AdminCategoriesAndBrandsPage() {
       }
       resetCategoryForm();
       await qc.invalidateQueries({ queryKey: ['admin-categories'] });
-    } catch {
-      showToast('Failed to save category (check unique slug)', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to save category (check unique slug)'), 'error');
     }
   }
 
@@ -126,7 +130,11 @@ export default function AdminCategoriesAndBrandsPage() {
     try {
       const payload = {
         name: brandName,
-        slug: brandSlug || brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug:
+          (brandSlug || brandName)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, ''),
         country: brandCountry || undefined,
         logoUrl: brandLogoUrl || undefined,
         bannerUrl: brandBannerUrl || undefined,
@@ -143,8 +151,8 @@ export default function AdminCategoriesAndBrandsPage() {
       }
       resetBrandForm();
       await qc.invalidateQueries({ queryKey: ['admin-brands'] });
-    } catch {
-      showToast('Failed to save brand (check unique slug)', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to save brand (check unique slug)'), 'error');
     }
   }
 
@@ -269,10 +277,19 @@ export default function AdminCategoriesAndBrandsPage() {
                   <button
                     type="button"
                     aria-label="Delete category"
-                    onClick={async () => {
-                      await adminApi.delete(`/admin/categories/${c.id}`);
-                      await qc.invalidateQueries({ queryKey: ['admin-categories'] });
-                    }}
+                    onClick={() =>
+                      confirmAction({
+                        title: `Delete "${c.name}"?`,
+                        message: 'Categories linked to products or child categories cannot be removed until reassigned.',
+                        confirmText: 'Delete Category',
+                        destructive: true,
+                        onConfirm: async () => {
+                          await adminApi.delete(`/admin/categories/${c.id}`);
+                          await qc.invalidateQueries({ queryKey: ['admin-categories'] });
+                          showToast('Category deleted');
+                        },
+                      })
+                    }
                     className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -389,10 +406,19 @@ export default function AdminCategoriesAndBrandsPage() {
                   <button
                     type="button"
                     aria-label="Delete brand"
-                    onClick={async () => {
-                      await adminApi.delete(`/admin/brands/${b.id}`);
-                      await qc.invalidateQueries({ queryKey: ['admin-brands'] });
-                    }}
+                    onClick={() =>
+                      confirmAction({
+                        title: `Delete "${b.name}"?`,
+                        message: 'Brands with assigned products must have products reassigned before deletion.',
+                        confirmText: 'Delete Brand',
+                        destructive: true,
+                        onConfirm: async () => {
+                          await adminApi.delete(`/admin/brands/${b.id}`);
+                          await qc.invalidateQueries({ queryKey: ['admin-brands'] });
+                          showToast('Brand deleted');
+                        },
+                      })
+                    }
                     className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />

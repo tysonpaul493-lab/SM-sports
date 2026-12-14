@@ -42,13 +42,17 @@ export class AuthController {
     const isProd = process.env.NODE_ENV === 'production';
     const secure = process.env.COOKIE_SECURE === 'true' || isProd;
     const sameSiteRaw = process.env.COOKIE_SAMESITE?.trim().toLowerCase();
+    const domain = process.env.COOKIE_DOMAIN?.trim() || undefined;
     const sameSite: 'lax' | 'strict' | 'none' =
       sameSiteRaw === 'none' && secure
         ? 'none'
         : sameSiteRaw === 'strict'
           ? 'strict'
-          : 'lax';
-    const domain = process.env.COOKIE_DOMAIN?.trim() || undefined;
+          : sameSiteRaw === 'lax'
+            ? 'lax'
+            : isProd && secure && !domain
+              ? 'none'
+              : 'lax';
     return {
       httpOnly: true,
       secure,
@@ -127,7 +131,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post('refresh')
   async refresh(
     @Query('portal') portal: string | undefined,

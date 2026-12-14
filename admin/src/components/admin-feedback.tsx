@@ -3,6 +3,7 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { extractAdminErrorMessage } from '@/lib/admin-api';
 
 type ToastVariant = 'success' | 'error' | 'info';
 
@@ -50,6 +51,8 @@ export function AdminFeedbackProvider({ children }: { children: ReactNode }) {
     try {
       await dialog.onConfirm();
       setDialog(null);
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Action could not be completed'), 'error');
     } finally {
       setBusy(false);
     }

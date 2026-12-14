@@ -11,7 +11,7 @@ import {
   useAdminFeedback,
 } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface AdminOrderRow {
   id: string;
@@ -424,9 +424,13 @@ export default function AdminOrdersPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await adminApi.patch(`/admin/returns/${r.id}`, { status: 'APPROVED' });
-                        await qc.invalidateQueries({ queryKey: ['admin-returns'] });
-                        showToast(`Return ${r.returnNumber} approved`);
+                        try {
+                          await adminApi.patch(`/admin/returns/${r.id}`, { status: 'APPROVED' });
+                          await qc.invalidateQueries({ queryKey: ['admin-returns'] });
+                          showToast(`Return ${r.returnNumber} approved`);
+                        } catch (err) {
+                          showToast(extractAdminErrorMessage(err, 'Failed to approve return'), 'error');
+                        }
                       }}
                       className="rounded-full bg-[#142E24] px-3 py-1.5 font-bold text-white cursor-pointer"
                     >
@@ -460,12 +464,16 @@ export default function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await adminApi.patch(`/admin/returns/${r.id}`, {
-                        status: 'RECEIVED',
-                        restockItems: true,
-                      });
-                      await qc.invalidateQueries({ queryKey: ['admin-returns'] });
-                      showToast(`Return ${r.returnNumber} marked received & restocked`);
+                      try {
+                        await adminApi.patch(`/admin/returns/${r.id}`, {
+                          status: 'RECEIVED',
+                          restockItems: true,
+                        });
+                        await qc.invalidateQueries({ queryKey: ['admin-returns'] });
+                        showToast(`Return ${r.returnNumber} marked received & restocked`);
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to mark return received'), 'error');
+                      }
                     }}
                     className="rounded-full bg-emerald-700 px-3 py-1.5 font-bold text-white cursor-pointer"
                   >

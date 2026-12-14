@@ -27,8 +27,11 @@ export async function refreshAdminSession(): Promise<string | null> {
         });
         return res.data.accessToken;
       })
-      .catch(() => {
-        useAdminAuthStore.getState().clearSession();
+      .catch((err: AxiosError) => {
+        const status = err.response?.status;
+        if (status === 401 || status === 403) {
+          useAdminAuthStore.getState().clearSession();
+        }
         return null;
       })
       .finally(() => {
@@ -36,6 +39,28 @@ export async function refreshAdminSession(): Promise<string | null> {
       });
   }
   return refreshPromise;
+}
+
+export function extractAdminErrorMessage(err: unknown, fallback: string): string {
+  const axiosErr = err as {
+    response?: { data?: { message?: string | string[] } };
+    code?: string;
+    message?: string;
+  };
+  const apiMessage = axiosErr?.response?.data?.message;
+  if (Array.isArray(apiMessage) && apiMessage.length > 0) {
+    return apiMessage.join(', ');
+  }
+  if (typeof apiMessage === 'string' && apiMessage.trim().length > 0) {
+    return apiMessage;
+  }
+  if (!axiosErr?.response && typeof axiosErr?.message === 'string' && axiosErr.message.trim().length > 0) {
+    if (axiosErr.message === 'Network Error') {
+      return 'Cannot reach the backend API server. Check NEXT_PUBLIC_API_URL and CORS settings.';
+    }
+    return axiosErr.message;
+  }
+  return fallback;
 }
 
 adminApi.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
@@ -51,6 +76,16 @@ adminApi.interceptors.request.use(async (config: InternalAxiosRequestConfig) => 
   let token = state.accessToken;
   if (!token && state.user && !isAuthEndpoint) {
     token = await refreshAdminSession();
+    if (!token) {
+      if (
+        !useAdminAuthStore.getState().user &&
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/login')
+      ) {
+        window.location.replace('/login');
+      }
+      return Promise.reject(new Error('Unable to refresh admin session.'));
+    }
   }
 
   if (token) {
@@ -80,7 +115,11 @@ adminApi.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return adminApi(originalRequest);
       }
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+      if (
+        !useAdminAuthStore.getState().user &&
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/login')
+      ) {
         window.location.replace('/login');
       }
     }

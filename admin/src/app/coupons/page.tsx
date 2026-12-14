@@ -6,7 +6,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { formatInr, inrToPaise, paiseToInr } from '@sm-sports/shared';
 import { useAdminFeedback } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface CouponRow {
   id: string;
@@ -107,8 +107,8 @@ export default function AdminCouponsPage() {
       }
       resetForm();
       await qc.invalidateQueries({ queryKey: ['admin-coupons'] });
-    } catch {
-      showToast('Failed to save coupon (check code uniqueness & dates)', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to save coupon (check code uniqueness & dates)'), 'error');
     }
   }
 
@@ -130,18 +130,22 @@ export default function AdminCouponsPage() {
   }
 
   async function toggleActive(c: CouponRow) {
-    await adminApi.patch(`/admin/coupons/${c.id}`, {
-      code: c.code,
-      title: c.title,
-      type: c.type,
-      value: c.value,
-      minOrderPaise: c.minOrderPaise,
-      startsAt: c.startsAt,
-      expiresAt: c.expiresAt,
-      isActive: !c.isActive,
-    });
-    await qc.invalidateQueries({ queryKey: ['admin-coupons'] });
-    showToast(c.isActive ? `Disabled ${c.code}` : `Enabled ${c.code}`);
+    try {
+      await adminApi.patch(`/admin/coupons/${c.id}`, {
+        code: c.code,
+        title: c.title,
+        type: c.type,
+        value: c.value,
+        minOrderPaise: c.minOrderPaise,
+        startsAt: c.startsAt,
+        expiresAt: c.expiresAt,
+        isActive: !c.isActive,
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-coupons'] });
+      showToast(c.isActive ? `Disabled ${c.code}` : `Enabled ${c.code}`);
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to toggle coupon'), 'error');
+    }
   }
 
   return (
@@ -262,9 +266,13 @@ export default function AdminCouponsPage() {
                 type="button"
                 aria-label="Delete coupon"
                 onClick={async () => {
-                  await adminApi.delete(`/admin/coupons/${c.id}`);
-                  await qc.invalidateQueries({ queryKey: ['admin-coupons'] });
-                  showToast('Coupon deleted');
+                  try {
+                    await adminApi.delete(`/admin/coupons/${c.id}`);
+                    await qc.invalidateQueries({ queryKey: ['admin-coupons'] });
+                    showToast('Coupon deleted');
+                  } catch (err) {
+                    showToast(extractAdminErrorMessage(err, 'Failed to delete coupon'), 'error');
+                  }
                 }}
                 className="text-[#8A918D] hover:text-red-600 cursor-pointer"
               >

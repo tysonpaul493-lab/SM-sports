@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Boxes,
@@ -22,7 +23,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { PERMISSION_SLUGS } from '@sm-sports/shared';
 import { MotionPage, SmLogo } from '@sm-sports/ui';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, refreshAdminSession } from '@/lib/admin-api';
 import { getOptionalStorefrontUrl } from '@/lib/env';
 import { useAdminAuthStore } from '@/store/admin-auth.store';
 
@@ -91,7 +92,9 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const qc = useQueryClient();
   const user = useAdminAuthStore((s) => s.user);
+  const accessToken = useAdminAuthStore((s) => s.accessToken);
   const hasPermission = useAdminAuthStore((s) => s.hasPermission);
   const clearSession = useAdminAuthStore((s) => s.clearSession);
   const visiblePrimaryNav = primaryNav.filter((item) =>
@@ -102,6 +105,7 @@ export function AdminShell({
   );
   const visibleAllNavItems = [...visiblePrimaryNav, ...visibleSecondaryNav];
   const [hydrated, setHydrated] = useState(false);
+  const [sessionRetryFailed, setSessionRetryFailed] = useState(false);
   const isSecondaryActive = visibleSecondaryNav.some((item) => pathname.startsWith(item.href));
   const [showMoreNav, setShowMoreNav] = useState(isSecondaryActive);
 
@@ -110,22 +114,68 @@ export function AdminShell({
   }, []);
 
   useEffect(() => {
-    if (hydrated && !user) {
+    if (!hydrated) return;
+    if (!user) {
       router.replace('/login');
+      return;
     }
-  }, [hydrated, user, router]);
+    if (!accessToken) {
+      let active = true;
+      void refreshAdminSession().then((tok) => {
+        if (active && !tok && useAdminAuthStore.getState().user) {
+          setSessionRetryFailed(true);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+    setSessionRetryFailed(false);
+  }, [hydrated, user, accessToken, router]);
 
-  if (!hydrated || !user) {
+  if (!hydrated || !user || !accessToken) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] text-sm font-semibold text-[#646C68]">
-        Verifying admin session...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F7F6F2] px-4 text-center text-sm font-semibold text-[#646C68]">
+        {sessionRetryFailed ? (
+          <>
+            <p className="text-[#111815]">Could not verify your admin session with the API.</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSessionRetryFailed(false);
+                  void refreshAdminSession().then((tok) => {
+                    if (!tok && useAdminAuthStore.getState().user) setSessionRetryFailed(true);
+                  });
+                }}
+                className="rounded-full bg-[#142E24] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                Retry Session
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearSession();
+                  router.replace('/login');
+                }}
+                className="rounded-full border border-[#D4D0C7] bg-white px-4 py-2 text-xs font-bold text-[#111815] cursor-pointer"
+              >
+                Go to Sign In
+              </button>
+            </div>
+          </>
+        ) : (
+          'Verifying admin session...'
+        )}
       </div>
     );
   }
 
   async function handleLogout() {
-    await adminApi.post('/auth/logout?portal=admin').catch(() => {});
+    await qc.cancelQueries();
+    qc.clear();
     clearSession();
+    await adminApi.post('/auth/logout?portal=admin').catch(() => {});
     router.replace('/login');
   }
 
@@ -259,8 +309,18 @@ export function AdminShell({
                 View Live Store <ExternalLink className="h-3.5 w-3.5" />
               </a>
             ) : null}
-            <div className="flex items-center gap-2 rounded-full bg-[#EFECE6] px-3 py-1.5 text-xs font-bold text-[#142E24] lg:hidden">
-              <BarChart3 className="h-3.5 w-3.5" /> {user.role}
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="flex items-center gap-2 rounded-full bg-[#EFECE6] px-3 py-1.5 text-xs font-bold text-[#142E24]">
+                <BarChart3 className="h-3.5 w-3.5" /> {user.role}
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Mobile Sign Out"
+                className="inline-flex items-center gap-1 rounded-full border border-[#D4D0C7] bg-white px-3 py-1.5 text-xs font-bold text-[#111815] cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </button>
             </div>
           </div>
         </header>

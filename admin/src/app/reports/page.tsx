@@ -12,7 +12,7 @@ import {
   useAdminFeedback,
 } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 type ReportKind =
   | 'monthly-products'
@@ -119,12 +119,12 @@ export default function ReportsPage() {
       a.click();
       URL.revokeObjectURL(url);
       showToast(`Exported ${kind} (${format.toUpperCase()})`, 'info');
-    } catch {
-      showToast('Failed to export report', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to export report'), 'error');
     }
   }
 
-  const structuredCols = Math.max(4, structuredReport?.headers.length ?? 5);
+  const structuredCols = Math.max(4, structuredReport?.headers?.length ?? 5);
 
   return (
     <AdminShell

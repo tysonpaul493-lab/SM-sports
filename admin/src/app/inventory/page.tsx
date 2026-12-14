@@ -11,7 +11,7 @@ import {
   useAdminFeedback,
 } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface InventoryRow {
   id: string;
@@ -134,8 +134,8 @@ export default function AdminInventoryPage() {
       await qc.invalidateQueries({ queryKey: ['admin-inventory'] });
       await qc.invalidateQueries({ queryKey: ['admin-movements'] });
       showToast('Stock movement recorded in audit ledger');
-    } catch {
-      showToast('Failed to record stock movement', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to record stock movement'), 'error');
     }
   }
 
@@ -157,8 +157,8 @@ export default function AdminInventoryPage() {
       });
       await qc.invalidateQueries({ queryKey: ['admin-pos'] });
       showToast('Purchase order created');
-    } catch {
-      showToast('Failed to create purchase order', 'error');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to create purchase order'), 'error');
     }
   }
 
@@ -514,11 +514,15 @@ export default function AdminInventoryPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await adminApi.post(`/admin/suppliers/purchase-orders/${po.id}/receive`);
-                            await qc.invalidateQueries({ queryKey: ['admin-pos'] });
-                            await qc.invalidateQueries({ queryKey: ['admin-inventory'] });
-                            await qc.invalidateQueries({ queryKey: ['admin-movements'] });
-                            showToast(`Stock received for ${po.poNumber}`);
+                            try {
+                              await adminApi.post(`/admin/suppliers/purchase-orders/${po.id}/receive`);
+                              await qc.invalidateQueries({ queryKey: ['admin-pos'] });
+                              await qc.invalidateQueries({ queryKey: ['admin-inventory'] });
+                              await qc.invalidateQueries({ queryKey: ['admin-movements'] });
+                              showToast(`Stock received for ${po.poNumber}`);
+                            } catch (err) {
+                              showToast(extractAdminErrorMessage(err, 'Failed to receive PO stock'), 'error');
+                            }
                           }}
                           className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
                         >

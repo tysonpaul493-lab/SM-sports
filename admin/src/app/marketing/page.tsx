@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Star, Trash2 } from 'lucide-react';
 import { useAdminFeedback } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface BannerRow {
   id: string;
@@ -175,25 +175,29 @@ export default function AdminMarketingPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const payload = {
-                title: bTitle,
-                subtitle: bSub || undefined,
-                badgeText: bBadge || undefined,
-                ctaText: bCtaText || undefined,
-                ctaLink: bCtaLink || undefined,
-                imageUrl: bImg,
-                placement: bPlacement,
-                isActive: bActive,
-              };
-              if (editBannerId) {
-                await adminApi.patch(`/admin/cms/banners/${editBannerId}`, payload);
-                showToast('Banner updated');
-              } else {
-                await adminApi.post('/admin/cms/banners', payload);
-                showToast('Banner published');
+              try {
+                const payload = {
+                  title: bTitle,
+                  subtitle: bSub || undefined,
+                  badgeText: bBadge || undefined,
+                  ctaText: bCtaText || undefined,
+                  ctaLink: bCtaLink || undefined,
+                  imageUrl: bImg,
+                  placement: bPlacement,
+                  isActive: bActive,
+                };
+                if (editBannerId) {
+                  await adminApi.patch(`/admin/cms/banners/${editBannerId}`, payload);
+                  showToast('Banner updated');
+                } else {
+                  await adminApi.post('/admin/cms/banners', payload);
+                  showToast('Banner published');
+                }
+                resetBannerForm();
+                await qc.invalidateQueries({ queryKey: ['admin-banners'] });
+              } catch (err) {
+                showToast(extractAdminErrorMessage(err, 'Failed to save banner'), 'error');
               }
-              resetBannerForm();
-              await qc.invalidateQueries({ queryKey: ['admin-banners'] });
             }}
             className="space-y-3 rounded-2xl border border-[#E2DFD7] bg-white p-5"
           >
@@ -263,9 +267,13 @@ export default function AdminMarketingPage() {
                     type="button"
                     aria-label="Delete banner"
                     onClick={async () => {
-                      await adminApi.delete(`/admin/cms/banners/${b.id}`);
-                      await qc.invalidateQueries({ queryKey: ['admin-banners'] });
-                      showToast('Banner deleted');
+                      try {
+                        await adminApi.delete(`/admin/cms/banners/${b.id}`);
+                        await qc.invalidateQueries({ queryKey: ['admin-banners'] });
+                        showToast('Banner deleted');
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to delete banner'), 'error');
+                      }
                     }}
                     className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                   >
@@ -283,26 +291,34 @@ export default function AdminMarketingPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const payload = {
-                title: aTitle,
-                slug: aSlug || aTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-                excerpt: aExcerpt,
-                content: aContent,
-                coverImage: aCover || '/images/product-placeholder.svg',
-                categoryTag: aCategoryTag,
-                authorName: aAuthor,
-                readMinutes: Number(aMinutes || 5),
-                isPublished: aPublished,
-              };
-              if (editArticleId) {
-                await adminApi.patch(`/admin/cms/articles/${editArticleId}`, payload);
-                showToast('Article updated');
-              } else {
-                await adminApi.post('/admin/cms/articles', payload);
-                showToast('Article published');
+              try {
+                const payload = {
+                  title: aTitle,
+                  slug:
+                    (aSlug || aTitle)
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, ''),
+                  excerpt: aExcerpt,
+                  content: aContent,
+                  coverImage: aCover || '/images/product-placeholder.svg',
+                  categoryTag: aCategoryTag,
+                  authorName: aAuthor,
+                  readMinutes: Number(aMinutes || 5),
+                  isPublished: aPublished,
+                };
+                if (editArticleId) {
+                  await adminApi.patch(`/admin/cms/articles/${editArticleId}`, payload);
+                  showToast('Article updated');
+                } else {
+                  await adminApi.post('/admin/cms/articles', payload);
+                  showToast('Article published');
+                }
+                resetArticleForm();
+                await qc.invalidateQueries({ queryKey: ['admin-articles'] });
+              } catch (err) {
+                showToast(extractAdminErrorMessage(err, 'Failed to save article (check unique slug)'), 'error');
               }
-              resetArticleForm();
-              await qc.invalidateQueries({ queryKey: ['admin-articles'] });
             }}
             className="space-y-3 rounded-2xl border border-[#E2DFD7] bg-white p-5"
           >
@@ -368,9 +384,13 @@ export default function AdminMarketingPage() {
                     type="button"
                     aria-label="Delete article"
                     onClick={async () => {
-                      await adminApi.delete(`/admin/cms/articles/${a.id}`);
-                      await qc.invalidateQueries({ queryKey: ['admin-articles'] });
-                      showToast('Article deleted');
+                      try {
+                        await adminApi.delete(`/admin/cms/articles/${a.id}`);
+                        await qc.invalidateQueries({ queryKey: ['admin-articles'] });
+                        showToast('Article deleted');
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to delete article'), 'error');
+                      }
                     }}
                     className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                   >
@@ -388,20 +408,24 @@ export default function AdminMarketingPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await adminApi.post('/admin/cms/testimonials', {
-                authorName: tAuthor,
-                authorRole: tRole,
-                sport: tSport,
-                quote: tQuote,
-                rating: Number(tRating || 5),
-                isActive: true,
-              });
-              setTAuthor('');
-              setTRole('');
-              setTSport('');
-              setTQuote('');
-              await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
-              showToast('Testimonial added');
+              try {
+                await adminApi.post('/admin/cms/testimonials', {
+                  authorName: tAuthor,
+                  authorRole: tRole,
+                  sport: tSport,
+                  quote: tQuote,
+                  rating: Number(tRating || 5),
+                  isActive: true,
+                });
+                setTAuthor('');
+                setTRole('');
+                setTSport('');
+                setTQuote('');
+                await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
+                showToast('Testimonial added');
+              } catch (err) {
+                showToast(extractAdminErrorMessage(err, 'Failed to save testimonial'), 'error');
+              }
             }}
             className="space-y-3 rounded-2xl border border-[#E2DFD7] bg-white p-5"
           >
@@ -437,8 +461,12 @@ export default function AdminMarketingPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await adminApi.patch(`/admin/cms/testimonials/${t.id}`, { isActive: !t.isActive });
-                      await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
+                      try {
+                        await adminApi.patch(`/admin/cms/testimonials/${t.id}`, { isActive: !t.isActive });
+                        await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to update testimonial'), 'error');
+                      }
                     }}
                     className={`rounded-full px-3 py-1 font-bold cursor-pointer ${
                       t.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-neutral-200 text-neutral-700'
@@ -449,8 +477,12 @@ export default function AdminMarketingPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await adminApi.delete(`/admin/cms/testimonials/${t.id}`);
-                      await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
+                      try {
+                        await adminApi.delete(`/admin/cms/testimonials/${t.id}`);
+                        await qc.invalidateQueries({ queryKey: ['admin-testimonials'] });
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to delete testimonial'), 'error');
+                      }
                     }}
                     className="text-[#8A918D] hover:text-red-600 cursor-pointer"
                   >
@@ -477,8 +509,12 @@ export default function AdminMarketingPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await adminApi.patch(`/admin/newsletter/${s.id}`, { isActive: !s.isActive });
-                  await qc.invalidateQueries({ queryKey: ['admin-newsletter'] });
+                  try {
+                    await adminApi.patch(`/admin/newsletter/${s.id}`, { isActive: !s.isActive });
+                    await qc.invalidateQueries({ queryKey: ['admin-newsletter'] });
+                  } catch (err) {
+                    showToast(extractAdminErrorMessage(err, 'Failed to update subscriber'), 'error');
+                  }
                 }}
                 className={`rounded-full px-3 py-1 font-bold cursor-pointer ${
                   s.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
@@ -502,8 +538,12 @@ export default function AdminMarketingPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await adminApi.patch(`/admin/reviews/${r.id}`, { isApproved: !r.isApproved });
-                  await qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+                  try {
+                    await adminApi.patch(`/admin/reviews/${r.id}`, { isApproved: !r.isApproved });
+                    await qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+                  } catch (err) {
+                    showToast(extractAdminErrorMessage(err, 'Failed to update review'), 'error');
+                  }
                 }}
                 className={`rounded-full px-3 py-1 font-bold cursor-pointer ${
                   r.isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
@@ -558,12 +598,16 @@ export default function AdminMarketingPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await adminApi.patch(`/admin/support/tickets/${t.id}`, {
-                        status: draft.status,
-                        reply: draft.reply || undefined,
-                      });
-                      await qc.invalidateQueries({ queryKey: ['admin-tickets'] });
-                      showToast(`Updated ${t.ticketNumber}`);
+                      try {
+                        await adminApi.patch(`/admin/support/tickets/${t.id}`, {
+                          status: draft.status,
+                          reply: draft.reply || undefined,
+                        });
+                        await qc.invalidateQueries({ queryKey: ['admin-tickets'] });
+                        showToast(`Updated ${t.ticketNumber}`);
+                      } catch (err) {
+                        showToast(extractAdminErrorMessage(err, 'Failed to update ticket'), 'error');
+                      }
                     }}
                     className="rounded-full bg-[#142E24] px-4 py-1.5 font-bold text-white cursor-pointer"
                   >
@@ -580,15 +624,19 @@ export default function AdminMarketingPage() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await adminApi.post('/admin/notifications', {
-              channel: 'IN_APP',
-              type: 'CAMPAIGN',
-              title: nTitle,
-              message: nMsg,
-            });
-            setNTitle('');
-            setNMsg('');
-            showToast('In-app notification broadcast recorded');
+            try {
+              await adminApi.post('/admin/notifications', {
+                channel: 'IN_APP',
+                type: 'CAMPAIGN',
+                title: nTitle,
+                message: nMsg,
+              });
+              setNTitle('');
+              setNMsg('');
+              showToast('In-app notification broadcast recorded');
+            } catch (err) {
+              showToast(extractAdminErrorMessage(err, 'Failed to send notification'), 'error');
+            }
           }}
           className="max-w-lg space-y-3 rounded-2xl border border-[#E2DFD7] bg-white p-6"
         >

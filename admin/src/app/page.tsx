@@ -21,7 +21,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MotionItem, MotionStagger } from '@sm-sports/ui';
 import { formatInr, type AnalyticsOverviewDto } from '@sm-sports/shared';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { useAdminFeedback } from '@/components/admin-feedback';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 
 interface RevenueAnalyticsResponse {
   granularity: string;
@@ -68,6 +69,7 @@ interface RevenueAnalyticsResponse {
 const PIE_COLORS = ['#142E24', '#E85D2A', '#3B6E5C', '#D97706', '#646C68'];
 
 export default function AdminDashboardPage() {
+  const { showToast } = useAdminFeedback();
   const [granularity, setGranularity] = useState<
     'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly'
   >('monthly');
@@ -100,18 +102,23 @@ export default function AdminDashboardPage() {
   });
 
   async function downloadExport(format: 'csv' | 'xlsx' | 'pdf') {
-    const qs = new URLSearchParams({ granularity, format });
-    if (from) qs.set('from', from);
-    if (to) qs.set('to', to);
-    const res = await adminApi.get(`/admin/analytics/export?${qs.toString()}`, {
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(res.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sm-sports-revenue-${granularity}.${format}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const qs = new URLSearchParams({ granularity, format });
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      const res = await adminApi.get(`/admin/analytics/export?${qs.toString()}`, {
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sm-sports-revenue-${granularity}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported revenue report (${format.toUpperCase()})`, 'info');
+    } catch (err) {
+      showToast(extractAdminErrorMessage(err, 'Failed to export analytics report'), 'error');
+    }
   }
 
   const primaryKpis = overview
@@ -340,7 +347,7 @@ export default function AdminDashboardPage() {
               Revenue &amp; Estimated Profit ({granularity.toUpperCase()})
             </h2>
             <div className="mt-4 h-72">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
                 <AreaChart data={seriesData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EFECE6" />
                   <XAxis dataKey="period" tick={{ fontSize: 11 }} />
@@ -390,7 +397,7 @@ export default function AdminDashboardPage() {
             <div className="rounded-2xl border border-[#E2DFD7] bg-white p-6">
               <h2 className="text-sm font-extrabold text-[#111815]">Category Revenue (₹)</h2>
               <div className="mt-4 h-60">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
                   <BarChart data={categoryData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#EFECE6" />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} />
@@ -405,7 +412,7 @@ export default function AdminDashboardPage() {
             <div className="rounded-2xl border border-[#E2DFD7] bg-white p-6">
               <h2 className="text-sm font-extrabold text-[#111815]">Brand Revenue (₹)</h2>
               <div className="mt-4 h-60">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
                   <BarChart data={brandData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#EFECE6" />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} />
@@ -420,7 +427,7 @@ export default function AdminDashboardPage() {
             <div className="rounded-2xl border border-[#E2DFD7] bg-white p-6">
               <h2 className="text-sm font-extrabold text-[#111815]">Payment Mix</h2>
               <div className="mt-4 h-60">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={200}>
                   <PieChart>
                     <Pie data={paymentData} dataKey="value" nameKey="name" outerRadius={75} label>
                       {paymentData.map((entry, idx) => (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -21,7 +21,7 @@ import {
   useAdminFeedback,
 } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 import { getOptionalStorefrontUrl } from '@/lib/env';
 
 const STOREFRONT_URL = getOptionalStorefrontUrl();
@@ -165,6 +165,13 @@ export default function AdminProductsPage() {
     queryFn: async () => (await adminApi.get('/admin/brands')).data,
   });
 
+  useEffect(() => {
+    if (!editingProduct && showModal) {
+      if (!categoryId && categories?.[0]?.id) setCategoryId(categories[0].id);
+      if (!brandId && brands?.[0]?.id) setBrandId(brands[0].id);
+    }
+  }, [editingProduct, showModal, categoryId, brandId, categories, brands]);
+
   function openCreate() {
     setEditingProduct(null);
     setName('');
@@ -272,7 +279,11 @@ export default function AdminProductsPage() {
       const parsedSpecs = parseSpecs();
       const basePayload = {
         name,
-        slug: slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug:
+          (slug || name)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, ''),
         skuPrefix,
         shortDescription,
         description,
@@ -323,8 +334,11 @@ export default function AdminProductsPage() {
       }
       setShowModal(false);
       await qc.invalidateQueries({ queryKey: ['admin-products'] });
-    } catch {
-      showToast('Unable to save product. Check inputs and SKU uniqueness.', 'error');
+    } catch (err) {
+      showToast(
+        extractAdminErrorMessage(err, 'Unable to save product. Check inputs and SKU uniqueness.'),
+        'error',
+      );
     } finally {
       setSaving(false);
     }
@@ -707,19 +721,23 @@ export default function AdminProductsPage() {
                 <option value="ARCHIVED">Status: ARCHIVED</option>
               </select>
               <select
+                required
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className="h-10 rounded-xl border border-[#D4D0C7] px-3 text-xs"
               >
+                {!categoryId ? <option value="">Select Category...</option> : null}
                 {(categories ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
               <select
+                required
                 value={brandId}
                 onChange={(e) => setBrandId(e.target.value)}
                 className="h-10 rounded-xl border border-[#D4D0C7] px-3 text-xs"
               >
+                {!brandId ? <option value="">Select Brand...</option> : null}
                 {(brands ?? []).map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}

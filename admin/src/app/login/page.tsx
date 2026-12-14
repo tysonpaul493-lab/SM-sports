@@ -1,16 +1,24 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import { MotionPage } from '@sm-sports/ui';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
 import { useAdminAuthStore } from '@/store/admin-auth.store';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const user = useAdminAuthStore((s) => s.user);
+  const accessToken = useAdminAuthStore((s) => s.accessToken);
   const setSession = useAdminAuthStore((s) => s.setSession);
+
+  useEffect(() => {
+    if (user && accessToken) {
+      router.replace('/');
+    }
+  }, [user, accessToken, router]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,10 +50,7 @@ export default function AdminLoginPage() {
       });
       router.replace('/');
     } catch (err: unknown) {
-      setError(
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? 'Admin authentication failed',
-      );
+      setError(extractAdminErrorMessage(err, 'Admin authentication failed'));
     } finally {
       setLoading(false);
     }

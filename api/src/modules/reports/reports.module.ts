@@ -270,7 +270,31 @@ export class ReportsService {
       },
     );
 
-    return { month, summary, invoices };
+    const title = `GST Tax Invoice Report (${month})`;
+    const headers = [
+      'Invoice No',
+      'Order No',
+      'Date',
+      'Taxable Value (INR)',
+      'CGST (INR)',
+      'SGST (INR)',
+      'IGST (INR)',
+      'Total GST (INR)',
+      'Gross Total (INR)',
+    ];
+    const rows = invoices.map((i) => [
+      i.invoiceNumber ?? i.orderNumber,
+      i.orderNumber,
+      i.createdAt.toISOString().slice(0, 10),
+      Number(((i.totalPaise - i.taxPaise) / 100).toFixed(2)),
+      Number((i.cgstPaise / 100).toFixed(2)),
+      Number((i.sgstPaise / 100).toFixed(2)),
+      Number((i.igstPaise / 100).toFixed(2)),
+      Number((i.taxPaise / 100).toFixed(2)),
+      Number((i.totalPaise / 100).toFixed(2)),
+    ]);
+
+    return { title, month, headers, rows, summary, invoices };
   }
 
   async getStructuredReport(kind: ReportKind, monthStr?: string) {
@@ -316,31 +340,11 @@ export class ReportsService {
       case 'gst': {
         const gst = await this.getGstSummaryReport(monthStr);
         return {
-          title: `GST Tax Invoice Report (${gst.month})`,
+          title: gst.title,
           month: gst.month,
-          headers: [
-            'Invoice No',
-            'Order No',
-            'Date',
-            'Taxable Value (INR)',
-            'CGST (INR)',
-            'SGST (INR)',
-            'IGST (INR)',
-            'Total GST (INR)',
-            'Gross Total (INR)',
-          ],
-          rows: gst.invoices.map((i) => [
-            i.invoiceNumber ?? i.orderNumber,
-            i.orderNumber,
-            i.createdAt.toISOString().slice(0, 10),
-            Number(((i.totalPaise - i.taxPaise) / 100).toFixed(2)),
-            Number((i.cgstPaise / 100).toFixed(2)),
-            Number((i.sgstPaise / 100).toFixed(2)),
-            Number((i.igstPaise / 100).toFixed(2)),
-            Number((i.taxPaise / 100).toFixed(2)),
-            Number((i.totalPaise / 100).toFixed(2)),
-          ]),
-          raw: gst,
+          headers: gst.headers,
+          rows: gst.rows,
+          raw: { month: gst.month, summary: gst.summary, invoices: gst.invoices },
         };
       }
       case 'sales': {

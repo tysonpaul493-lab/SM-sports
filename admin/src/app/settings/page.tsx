@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ShieldAlert, ShieldCheck, UserPlus } from 'lucide-react';
-import { inrToPaise, paiseToInr } from '@sm-sports/shared';
+import { inrToPaise, paiseToInr, PERMISSION_SLUGS } from '@sm-sports/shared';
 import { useAdminFeedback } from '@/components/admin-feedback';
 import { AdminShell } from '@/components/admin-shell';
-import { adminApi } from '@/lib/admin-api';
+import { adminApi, extractAdminErrorMessage } from '@/lib/admin-api';
+import { useAdminAuthStore } from '@/store/admin-auth.store';
 
 interface AdminSettingsResponse {
   storeName: string;
@@ -67,6 +68,10 @@ interface StaffRow {
 export default function AdminSettingsPage() {
   const qc = useQueryClient();
   const { showToast } = useAdminFeedback();
+  const hasPermission = useAdminAuthStore((s) => s.hasPermission);
+  const canWriteSettings = hasPermission(PERMISSION_SLUGS.SETTINGS_WRITE);
+  const canManageRoles = hasPermission(PERMISSION_SLUGS.ROLES_MANAGE);
+  const canReadAudit = hasPermission(PERMISSION_SLUGS.AUDIT_READ);
   const [tab, setTab] = useState<'store' | 'roles' | '2fa' | 'audit'>('store');
 
   // Store fields
@@ -108,31 +113,37 @@ export default function AdminSettingsPage() {
 
   const { data: settings } = useQuery<AdminSettingsResponse>({
     queryKey: ['admin-settings'],
+    enabled: canWriteSettings,
     queryFn: async () => (await adminApi.get('/admin/settings')).data,
   });
 
   const { data: roles } = useQuery<RoleRow[]>({
     queryKey: ['admin-roles'],
+    enabled: canManageRoles,
     queryFn: async () => (await adminApi.get('/admin/roles')).data,
   });
 
   const { data: allPermissions } = useQuery<PermissionRow[]>({
     queryKey: ['admin-permissions'],
+    enabled: canManageRoles,
     queryFn: async () => (await adminApi.get('/admin/roles/permissions')).data,
   });
 
   const { data: staff } = useQuery<StaffRow[]>({
     queryKey: ['admin-staff'],
+    enabled: canManageRoles,
     queryFn: async () => (await adminApi.get('/admin/roles/staff')).data,
   });
 
   const { data: auditLogs } = useQuery<{ items: Array<{ id: string; actorEmail: string; actorRole: string; action: string; entityType: string; createdAt: string }> }>({
     queryKey: ['admin-audit-logs'],
+    enabled: canReadAudit,
     queryFn: async () => (await adminApi.get('/admin/audit/logs')).data,
   });
 
   const { data: loginAudits } = useQuery<{ items: Array<{ id: string; email: string; portal: string; success: boolean; reason?: string; createdAt: string }> }>({
     queryKey: ['admin-login-audits'],
+    enabled: canReadAudit,
     queryFn: async () => (await adminApi.get('/admin/audit/logins')).data,
   });
 
@@ -535,9 +546,13 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={async () => {
-                const { data } = await adminApi.post('/auth/2fa/setup');
-                setTwoFaSecret(data.secret);
-                setTwoFaMsg('');
+                try {
+                  const { data } = await adminApi.post('/auth/2fa/setup');
+                  setTwoFaSecret(data.secret);
+                  setTwoFaMsg('');
+                } catch (err) {
+                  showToast(extractAdminErrorMessage(err, 'Failed to generate 2FA secret'), 'error');
+                }
               }}
               className="rounded-full bg-[#142E24] px-5 py-2 font-bold text-white cursor-pointer"
             >
@@ -546,9 +561,13 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={async () => {
-                await adminApi.post('/auth/2fa/disable');
-                setTwoFaSecret('');
-                setTwoFaMsg('2FA disabled on your current account.');
+                try {
+                  await adminApi.post('/auth/2fa/disable');
+                  setTwoFaSecret('');
+                  setTwoFaMsg('2FA disabled on your current account.');
+                } catch (err) {
+                  showToast(extractAdminErrorMessage(err, 'Failed to disable 2FA'), 'error');
+                }
               }}
               className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-600 cursor-pointer"
             >
