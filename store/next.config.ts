@@ -1,4 +1,4 @@
-import path from 'node:path';
+import * as path from 'node:path';
 import type { NextConfig } from 'next';
 import { loadLocalPublicEnv } from '@sm-sports/config/load-local-public-env';
 
